@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireUser } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
+import { sendSosContactEmail } from "@/src/lib/email/resend";
 
 const postSchema = z.object({
   contacts: z
@@ -20,7 +21,7 @@ const postSchema = z.object({
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-/** Attach emergency contacts to an active SOS (stub notification: bump notifiedCount). */
+/** Attach emergency contacts to an active SOS. Contacts with an email are emailed now; phone-only contacts are stored (no SMS provider yet). */
 export async function POST(request: NextRequest, context: RouteContext) {
   const { error, user } = await requireUser(request);
   if (error || !user) {
@@ -43,7 +44,14 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const sos = await prisma.sosAlert.findFirst({
     where: { id: sosId, userId: user.id },
-    select: { id: true, status: true, notifiedCount: true },
+    select: {
+      id: true,
+      status: true,
+      notifiedCount: true,
+      latitude: true,
+      longitude: true,
+      user: { select: { name: true } },
+    },
   });
 
   if (!sos) {
@@ -54,34 +62,47 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return fail("SOS is not active", 400);
   }
 
-  const rows = await prisma.$transaction(async (tx) => {
-    const created = await Promise.all(
-      parsed.data.contacts.map((c) =>
-        tx.sosEmergencyContact.create({
-          data: {
-            userId: user.id,
-            sosId,
-            name: c.name.trim(),
-            phone: c.phone.trim(),
-            email: c.email?.trim() || undefined,
-            notifiedAt: new Date(),
-          },
-        })
-      )
-    );
+  const rows = await Promise.all(
+    parsed.data.contacts.map(async (c) => {
+      const email = c.email?.trim() || undefined;
+      let notifiedAt: Date | undefined;
+      if (email) {
+        try {
+          await sendSosContactEmail({
+            to: email,
+            contactName: c.name.trim(),
+            userName: sos.user.name,
+            latitude: sos.latitude,
+            longitude: sos.longitude,
+          });
+          notifiedAt = new Date();
+        } catch (e) {
+          console.error("[sos contacts] email failed", e);
+        }
+      }
+      return prisma.sosEmergencyContact.create({
+        data: {
+          userId: user.id,
+          sosId,
+          name: c.name.trim(),
+          phone: c.phone.trim(),
+          email,
+          notifiedAt,
+        },
+      });
+    })
+  );
 
-    await tx.sosAlert.update({
+  const newlyNotified = rows.filter((r) => r.notifiedAt).length;
+  if (newlyNotified) {
+    await prisma.sosAlert.update({
       where: { id: sosId },
-      data: {
-        notifiedCount: sos.notifiedCount + created.length,
-      },
+      data: { notifiedCount: { increment: newlyNotified } },
     });
-
-    return created;
-  });
+  }
 
   return ok("Contacts attached", {
     contactIds: rows.map((r) => r.id),
-    notifiedCount: sos.notifiedCount + rows.length,
+    notifiedCount: sos.notifiedCount + newlyNotified,
   });
 }

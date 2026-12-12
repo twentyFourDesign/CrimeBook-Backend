@@ -104,3 +104,13 @@ User triggers SOS (can be silent/discreet).
 Live location logs start streaming to the backend (SosLocationLog).
 Registered emergency contacts are notified.
 Nearby police officers see the active SOS on their map and can respond.
+## Deployment checklist (security and SOS)
+
+1. Apply the schema change in `prisma/migrations/20261212120000_security_and_sos/migration.sql`
+   (run it in the Supabase SQL editor, or `npm run db:push`).
+2. In Supabase Storage, make the `crime-media` bucket **private**. The API now returns
+   short-lived signed URLs for every stored file, including older rows that hold public URLs.
+3. Environment variables:
+   - `CRON_SECRET` (Vercel sets it for cron jobs) – hourly analytics recompute, see `vercel.json`
+   - `EXPO_ACCESS_TOKEN` (optional) – only if Expo "enhanced push security" is enabled
+   - `SOS_OFFICER_RADIUS_KM` (optional, default 25) – how far from an SOS officers are alerted

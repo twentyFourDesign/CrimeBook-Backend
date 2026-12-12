@@ -1,9 +1,14 @@
 import { NextRequest } from "next/server";
 import { requireUser } from "@/src/lib/auth/guard";
+import { isRateLimited } from "@/src/lib/auth/rate-limit";
 import { fail, ok } from "@/src/lib/http/response";
-import { uploadToCrimeMediaBucket, type UploadFolder } from "@/src/lib/storage/crime-media";
+import {
+  UPLOAD_FOLDERS,
+  uploadToCrimeMediaBucket,
+  type UploadFolder,
+} from "@/src/lib/storage/crime-media";
 
-const FOLDERS = new Set<string>(["reports", "verification", "avatars", "community"]);
+const FOLDERS = new Set<string>(UPLOAD_FOLDERS);
 
 export const runtime = "nodejs";
 
@@ -11,6 +16,10 @@ export async function POST(request: NextRequest) {
   const { error, user } = await requireUser(request);
   if (error || !user) {
     return fail(error ?? "Unauthorized", 401);
+  }
+
+  if (await isRateLimited(`upload:${user.id}`, 60, 10 * 60 * 1000)) {
+    return fail("Too many uploads. Try again shortly.", 429);
   }
 
   let form: FormData;
@@ -27,7 +36,7 @@ export async function POST(request: NextRequest) {
 
   const folderRaw = String(form.get("folder") ?? "reports");
   if (!FOLDERS.has(folderRaw)) {
-    return fail("Invalid folder (use reports, verification, or avatars)", 400);
+    return fail(`Invalid folder (use ${UPLOAD_FOLDERS.join(", ")})`, 400);
   }
   const folder = folderRaw as UploadFolder;
 
@@ -38,14 +47,15 @@ export async function POST(request: NextRequest) {
   try {
     const uploaded = await uploadToCrimeMediaBucket({
       folder,
-      userId: user.id,
       fileName: name,
       contentType: mime,
       body: buf,
     });
 
+    // `url` is a short-lived signed link. Send it back unchanged when attaching the
+    // file to a report or profile; the API re-signs it whenever it is read.
     return ok("Uploaded", {
-      url: uploaded.publicUrl,
+      url: uploaded.signedUrl,
       path: uploaded.path,
       fileName: name,
       mimeType: mime,

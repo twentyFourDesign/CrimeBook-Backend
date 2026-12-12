@@ -1,8 +1,9 @@
 import { NextRequest } from "next/server";
 import { CrimeCategory, MediaType, ReportStatus, ReportVisibility } from "@prisma/client";
 import { z } from "zod";
-import { getBearerToken } from "@/src/lib/auth/request";
-import { verifyAccessToken } from "@/src/lib/auth/jwt";
+import { requireUser } from "@/src/lib/auth/guard";
+import { approximate, NO_LOCATION_PRECISION } from "@/src/lib/geo/privacy";
+import { isOwnMediaUrl } from "@/src/lib/storage/crime-media";
 import { fail, ok } from "@/src/lib/http/response";
 import { awardPoints } from "@/src/lib/gamification/award";
 import { prisma } from "@/src/lib/prisma";
@@ -17,7 +18,7 @@ const slugToCategory: Record<string, CrimeCategory> = {
 };
 
 const reportMediaItemSchema = z.object({
-  fileUrl: z.string().url(),
+  fileUrl: z.string().url().refine(isOwnMediaUrl, "Upload files via /api/media/upload"),
   fileName: z.string().min(1).max(500),
   mimeType: z.string().min(1).max(200),
   fileSizeBytes: z.number().int().min(0).max(50_000_000),
@@ -44,21 +45,14 @@ const DEFAULT_LAT = 6.5244;
 const DEFAULT_LNG = 3.3792;
 
 export async function POST(request: NextRequest) {
-  const token = getBearerToken(request);
-  if (!token) {
-    return fail("Missing access token", 401);
-  }
-
-  let userId: string;
-  try {
-    const payload = verifyAccessToken(token);
-    userId = payload.sub;
-  } catch {
-    return fail("Invalid access token", 401);
+  // requireUser also rejects suspended and deactivated accounts.
+  const { error: authError, user: authUser } = await requireUser(request);
+  if (authError || !authUser) {
+    return fail(authError ?? "Unauthorized", 401);
   }
 
   const user = await prisma.user.findUnique({
-    where: { id: userId },
+    where: { id: authUser.id },
     select: { id: true, trustScore: true, role: true },
   });
   if (!user) {
@@ -87,17 +81,22 @@ export async function POST(request: NextRequest) {
     return fail("Invalid crime type", 400);
   }
 
-  const lat = data.latitude ?? DEFAULT_LAT;
-  const lng = data.longitude ?? DEFAULT_LNG;
+  const hasCoords = data.latitude != null && data.longitude != null;
+  let lat = hasCoords ? (data.latitude as number) : DEFAULT_LAT;
+  let lng = hasCoords ? (data.longitude as number) : DEFAULT_LNG;
 
   const isAnonymous = data.isAnonymous ?? privacy?.defaultAnonymousReporting ?? false;
 
   const reporterId = isAnonymous ? null : user.id;
   const visibility = isAnonymous ? ReportVisibility.ANONYMOUS : ReportVisibility.IDENTIFIED;
 
-  let locationPrecision: "exact" | "approximate" =
-    data.latitude == null || data.longitude == null ? "approximate" : "exact";
-  if (privacy?.locationPrecision === "approximate") {
+  // "none": no coordinates were sent. The placeholder pin is kept off maps and analytics.
+  let locationPrecision: "exact" | "approximate" | typeof NO_LOCATION_PRECISION = hasCoords
+    ? "exact"
+    : NO_LOCATION_PRECISION;
+  if (hasCoords && privacy?.locationPrecision === "approximate") {
+    // Honour the reporter's privacy setting: store only a ~110 m position.
+    ({ latitude: lat, longitude: lng } = approximate(lat, lng));
     locationPrecision = "approximate";
   }
 
@@ -111,8 +110,9 @@ export async function POST(request: NextRequest) {
   }
 
   // Check for other reports nearby in the last 24h
-  const nearbyReports = await prisma.incidentReport.count({
+  const nearbyReports = !hasCoords ? 0 : await prisma.incidentReport.count({
     where: {
+      locationPrecision: { not: NO_LOCATION_PRECISION },
       latitude: { gte: lat - 0.01, lte: lat + 0.01 },
       longitude: { gte: lng - 0.01, lte: lng + 0.01 },
       incidentTime: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }
@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
         locationPrecision,
         incidentTime: data.incidentTime,
         isHappeningNow: data.isHappeningNow ?? false,
-        reporterTrustScore: data.isAnonymous ? null : user.trustScore,
+        reporterTrustScore: isAnonymous ? null : user.trustScore,
         credibilityScore,
         authenticityAnalysis: data.authenticityAnalysis ?? null,
       },
@@ -162,52 +162,28 @@ export async function POST(request: NextRequest) {
   });
 
   let newBadge: object | null | undefined = null;
-  /** Even if the report is publicly anonymous, the authenticated user earns points/badges. */
-  const { awardBadgeIfEligible } = await import("@/src/lib/gamification/badges");
-  const badgeRes = await awardBadgeIfEligible(user.id, "SUBMITTED_1_REPORT");
-  if (badgeRes.awarded && "badge" in badgeRes) {
-    newBadge = badgeRes.badge;
-  }
 
-  const priorCount = await prisma.incidentReport.count({
-    where: { 
-      OR: [
-        { reporterId: user.id },
-        { 
-          AND: [
-            { isAnonymous: true },
-            // We don't have a direct link for anonymous reports in the DB schema other than the request context, 
-            // but we can check if this is the user's first ever report by checking ALL reports where they were the actual creator.
-            // Actually, for anonymous reports, reporterId is null. 
-            // Better: just check if the user has ANY report in the system already.
-          ] 
-        }
-      ],
-      deletedAt: null, 
-      id: { not: report.id } 
-    },
-  });
+  // Anonymous reports earn no points or badges. A reward row written at the same
+  // moment as an anonymous report would let anyone with database access link the
+  // report back to the reporter.
+  if (!isAnonymous) {
+    const { awardBadgeIfEligible } = await import("@/src/lib/gamification/badges");
+    const badgeRes = await awardBadgeIfEligible(user.id, "SUBMITTED_1_REPORT");
+    if (badgeRes.awarded && "badge" in badgeRes) {
+      newBadge = badgeRes.badge;
+    }
 
-  // Simplified: Just use a better query to find if this is truly the first report from this user.
-  // Since reporterId is null for anonymous, we might need a way to track "who" created it even if anonymous.
-  // In our schema, IncidentReport.reporterId is the ONLY link. 
-  // If we want to support anonymous rewards, we should probably store the creator ID somewhere even if hidden.
-  // Actually, line 94: const reporterId = isAnonymous ? null : user.id;
-  // If it's anonymous, reporterId IS null. This means we can't easily count "prior anonymous reports" 
-  // without a separate field like `createdById`.
-  
-  // For now, I'll update the priorCount to be more robust if possible, 
-  // or just accept that anonymous reports don't count towards "priorCount" perfectly yet.
-  // BUT the easiest fix for the user's immediate issue is to just award it.
-  
-  if (priorCount === 0) {
-    // Award points
-    await awardPoints({
-      userId: user.id,
-      points: 10,
-      reason: "First incident report",
-      referenceId: `first_report:${user.id}`,
+    const priorCount = await prisma.incidentReport.count({
+      where: { reporterId: user.id, deletedAt: null, id: { not: report.id } },
     });
+    if (priorCount === 0) {
+      await awardPoints({
+        userId: user.id,
+        points: 10,
+        reason: "First incident report",
+        referenceId: `first_report:${user.id}`,
+      });
+    }
   }
 
   const y = new Date().getFullYear();

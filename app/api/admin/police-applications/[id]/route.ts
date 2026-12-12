@@ -6,6 +6,7 @@ import {
   VerificationStatus,
 } from "@prisma/client";
 import { z } from "zod";
+import { audit } from "@/src/lib/audit/log";
 import { requireUser, requireRole } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
@@ -66,6 +67,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       },
     });
 
+    await audit({ request, userId: user.id, action: "ADMIN_POLICE_APPLICATION_REJECTED", tableName: "police_officer_applications", recordId: id });
     return ok("Application rejected", { id, verificationStatus: VerificationStatus.REJECTED });
   }
 
@@ -108,5 +110,6 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }),
   ]);
 
+  await audit({ request, userId: user.id, action: "ADMIN_POLICE_APPLICATION_APPROVED", tableName: "police_officer_applications", recordId: id });
   return ok("Officer approved", { id, verificationStatus: VerificationStatus.APPROVED });
 }

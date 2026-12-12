@@ -8,10 +8,10 @@ import { signupSchema } from "@/src/lib/validation/auth";
 import { buildUsername } from "@/src/lib/auth/user";
 import { hashPassword } from "@/src/lib/auth/hash";
 import { createOtp } from "@/src/lib/auth/otp";
-import { isRateLimited } from "@/src/lib/auth/rate-limit";
+import { clientIp, isRateLimited } from "@/src/lib/auth/rate-limit";
 
 export async function POST(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for") ?? "local";
+  const ip = clientIp(request.headers);
   const body = await request.json().catch(() => null);
   const parsed = signupSchema.safeParse(body);
 
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
 
   const { email, name, password, role } = parsed.data;
   const normalizedEmail = email.toLowerCase();
-  if (isRateLimited(`signup:${normalizedEmail}:${ip}`, 5, 10 * 60 * 1000)) {
+  if (await isRateLimited(`signup:${normalizedEmail}:${ip}`, 5, 10 * 60 * 1000)) {
     return fail("Too many signup attempts. Please try later.", 429);
   }
   const passwordHash = await hashPassword(password);

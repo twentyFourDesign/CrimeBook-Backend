@@ -1,8 +1,16 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/src/lib/prisma";
 import { ok, fail } from "@/src/lib/http/response";
+import { requireUser } from "@/src/lib/auth/guard";
+import { canSeeExactLocation, NO_LOCATION_PRECISION, publicLocation } from "@/src/lib/geo/privacy";
 
 export async function GET(request: NextRequest) {
+  const { error, user } = await requireUser(request);
+  if (error || !user) {
+    return fail(error ?? "Unauthorized", 401);
+  }
+  const exact = canSeeExactLocation(user.role);
+
   const searchParams = request.nextUrl.searchParams;
   const time = searchParams.get("time");
   const neParam = searchParams.get("ne");
@@ -48,6 +56,8 @@ export async function GET(request: NextRequest) {
   try {
     const reports = await prisma.incidentReport.findMany({
       where: {
+        deletedAt: null,
+        locationPrecision: { not: NO_LOCATION_PRECISION },
         ...(gteDate ? { createdAt: { gte: gteDate } } : {}),
         ...boundsFilter,
         ...(Object.keys(statusFilter).length > 0 ? { status: statusFilter } : {}),
@@ -81,9 +91,10 @@ export async function GET(request: NextRequest) {
         weight = 2;
       }
 
+      const coords = exact ? r : publicLocation(r);
       return {
-        latitude: r.latitude,
-        longitude: r.longitude,
+        latitude: coords.latitude,
+        longitude: coords.longitude,
         weight,
         id: r.id,
       };

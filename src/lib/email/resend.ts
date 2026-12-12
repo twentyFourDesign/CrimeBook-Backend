@@ -24,3 +24,34 @@ export async function sendOtpEmail(params: {
     </div>`,
   });
 }
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** Emergency email to a trusted contact when a user triggers an SOS. */
+export async function sendSosContactEmail(params: {
+  to: string;
+  contactName: string;
+  userName: string;
+  latitude: number;
+  longitude: number;
+}) {
+  const mapsUrl = `https://www.google.com/maps?q=${params.latitude},${params.longitude}`;
+  await resend.emails.send({
+    from: env.RESEND_FROM_EMAIL,
+    to: params.to,
+    subject: `SOS: ${params.userName} needs help`,
+    html: `<div style="font-family:Arial,sans-serif">
+      <h2>${escapeHtml(params.userName)} has triggered an SOS on CrimeBook</h2>
+      <p>Hello ${escapeHtml(params.contactName)}, you are listed as a trusted contact.</p>
+      <p>Their last known location: <a href="${mapsUrl}">open in Google Maps</a>.</p>
+      <p>If you believe they are in danger, call the Nigeria emergency number <strong>112</strong>.</p>
+    </div>`,
+  });
+}
