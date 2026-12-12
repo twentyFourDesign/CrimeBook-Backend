@@ -16,7 +16,7 @@ import { env } from "@/src/lib/config/env";
 
 let client: SupabaseClient | null = null;
 
-function getSupabaseAdmin(): SupabaseClient {
+export function getSupabaseAdmin(): SupabaseClient {
   if (!client) {
     client = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
       auth: { autoRefreshToken: false, persistSession: false },
@@ -80,7 +80,7 @@ const EXT_BY_MIME: Record<string, string> = {
   "application/pdf": "pdf",
 };
 
-function extensionFor(mime: string, fileName: string) {
+export function extensionFor(mime: string, fileName: string) {
   const known = EXT_BY_MIME[mime.toLowerCase()];
   if (known) return known;
   const fromName = fileName.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -90,7 +90,7 @@ function extensionFor(mime: string, fileName: string) {
 /** Re-encode still images so EXIF (GPS position, device, capture time) is dropped. */
 const STRIPPABLE_IMAGES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 
-async function stripImageMetadata(mime: string, body: Buffer): Promise<Buffer> {
+export async function stripImageMetadata(mime: string, body: Buffer): Promise<Buffer> {
   if (!STRIPPABLE_IMAGES.has(mime.toLowerCase())) return body;
   const sharp = (await import("sharp")).default;
   // rotate() bakes the EXIF orientation into the pixels; sharp drops all metadata by default.
