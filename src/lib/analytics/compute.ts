@@ -3,6 +3,7 @@ import { prisma } from "@/src/lib/prisma";
 
 const PERIOD_HOURS = 168;
 const GRID = 2;
+const LAGOS_OFFSET_MS = 60 * 60 * 1000;
 
 export async function runAnalyticsComputation(): Promise<{
   hotspots: number;
@@ -20,6 +21,9 @@ export async function runAnalyticsComputation(): Promise<{
     where: {
       deletedAt: null,
       createdAt: { gte: periodStart },
+      // Skip rejected reports and reports with no real location (placeholder pin).
+      status: { notIn: [ReportStatus.REJECTED] },
+      locationPrecision: { not: "none" },
     },
     select: {
       latitude: true,
@@ -80,7 +84,8 @@ export async function runAnalyticsComputation(): Promise<{
       });
     }
 
-    const t = new Date(r.incidentTime);
+    // Nigeria (Africa/Lagos) is UTC+1 all year, with no daylight saving.
+    const t = new Date(new Date(r.incidentTime).getTime() + LAGOS_OFFSET_MS);
     const day = t.getUTCDay();
     const hour = t.getUTCHours();
     const pk = `${r.crimeCategory}_${day}_${hour}`;

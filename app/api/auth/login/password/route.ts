@@ -9,11 +9,11 @@ import { buildAppUserPayload } from "@/src/lib/auth/app-user";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
 import { passwordLoginSchema } from "@/src/lib/validation/auth";
-import { isRateLimited } from "@/src/lib/auth/rate-limit";
+import { clientIp, isRateLimited } from "@/src/lib/auth/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
-    const ip = request.headers.get("x-forwarded-for") ?? "local";
+    const ip = clientIp(request.headers);
     const body = await request.json().catch(() => null);
     const parsed = passwordLoginSchema.safeParse(body);
 
@@ -23,7 +23,10 @@ export async function POST(request: NextRequest) {
 
     const { email, password } = parsed.data;
     const normalizedEmail = email.toLowerCase();
-    if (isRateLimited(`password-login:${normalizedEmail}:${ip}`, 10, 10 * 60 * 1000)) {
+    if (
+      (await isRateLimited(`password-login:${normalizedEmail}:${ip}`, 10, 10 * 60 * 1000)) ||
+      (await isRateLimited(`password-login:${normalizedEmail}`, 30, 60 * 60 * 1000))
+    ) {
       return fail("Too many login attempts. Please try later.", 429);
     }
 

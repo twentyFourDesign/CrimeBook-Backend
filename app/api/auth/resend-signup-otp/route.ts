@@ -6,11 +6,11 @@ import { sendOtpEmail } from "@/src/lib/email/resend";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
 import { otpRequestSchema } from "@/src/lib/validation/auth";
-import { isRateLimited } from "@/src/lib/auth/rate-limit";
+import { clientIp, isRateLimited } from "@/src/lib/auth/rate-limit";
 
 /** Resend email verification OTP during sign-up (same purpose as initial signup). */
 export async function POST(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for") ?? "local";
+  const ip = clientIp(request.headers);
   const body = await request.json().catch(() => null);
   const parsed = otpRequestSchema.safeParse(body);
 
@@ -20,7 +20,10 @@ export async function POST(request: NextRequest) {
 
   const normalizedEmail = parsed.data.email.toLowerCase();
 
-  if (isRateLimited(`resend-signup-otp:${normalizedEmail}:${ip}`, 5, 10 * 60 * 1000)) {
+  if (
+    (await isRateLimited(`resend-signup-otp:${normalizedEmail}:${ip}`, 5, 10 * 60 * 1000)) ||
+    (await isRateLimited(`resend-signup-otp:${normalizedEmail}`, 6, 60 * 60 * 1000))
+  ) {
     return fail("Too many resend attempts. Please try again in a few minutes.", 429);
   }
 

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { UserRole, UserStatus } from "@prisma/client";
 import { z } from "zod";
+import { audit } from "@/src/lib/audit/log";
 import { requireUser, requireRole } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
@@ -78,6 +79,16 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       data: { isActive: false },
     });
   }
+
+  await audit({
+    request,
+    userId: admin.id,
+    action: "ADMIN_USER_STATUS_CHANGED",
+    tableName: "users",
+    recordId: targetId,
+    oldValues: { status: target.status },
+    newValues: { status: nextStatus },
+  });
 
   return ok("User updated", {
     user: {

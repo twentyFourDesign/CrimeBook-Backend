@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { requireUser } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
+import { canSeeExactLocation, publicLocation } from "@/src/lib/geo/privacy";
 
 /** Authenticated read of a report for community feed / confirmations (not limited to reporter). */
 type RouteContext = { params: Promise<{ reportId: string }> };
@@ -56,20 +57,31 @@ export async function GET(request: NextRequest, context: RouteContext) {
     },
   });
 
+  const isOwnReport = report.reporterId === user.id;
+  const location =
+    isOwnReport || canSeeExactLocation(user.role)
+      ? {
+          latitude: report.latitude,
+          longitude: report.longitude,
+          locationAddress: report.locationAddress,
+          locationLabel: report.locationLabel,
+        }
+      : publicLocation(report);
+
   return ok("Report", {
     report: {
       id: report.id,
-      isOwnReport: report.reporterId === user.id,
+      isOwnReport,
       crimeCategory: report.crimeCategory,
       title: report.title,
       description: report.description,
       status: report.status,
       visibility: report.visibility,
       isAnonymous: report.isAnonymous,
-      latitude: report.latitude,
-      longitude: report.longitude,
-      locationAddress: report.locationAddress,
-      locationLabel: report.locationLabel,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      locationAddress: location.locationAddress,
+      locationLabel: location.locationLabel,
       locationPrecision: report.locationPrecision,
       incidentTime: report.incidentTime.toISOString(),
       isHappeningNow: report.isHappeningNow,
