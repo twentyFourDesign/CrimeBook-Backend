@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { SosStatus, UserRole } from "@prisma/client";
 import { z } from "zod";
+import { audit } from "@/src/lib/audit/log";
 import { requireUser } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
@@ -57,6 +58,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       resolvedById: user.id,
     },
   });
+
+  await audit({ request, userId: user.id, action: "POLICE_RESOLVED_SOS", tableName: "sos_alerts", recordId: id });
 
   return ok("SOS resolved", {
     sosId: updated.id,

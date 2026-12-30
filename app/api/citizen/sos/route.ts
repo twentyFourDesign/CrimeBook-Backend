@@ -3,12 +3,14 @@ import { z } from "zod";
 import { requireUser } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
+import { dispatchSosAlerts } from "@/src/lib/sos/alert";
+import { isOwnMediaUrl } from "@/src/lib/storage/crime-media";
 
 const postSchema = z.object({
   latitude: z.number().gte(-90).lte(90),
   longitude: z.number().gte(-180).lte(180),
   isSilent: z.boolean().optional(),
-  audioClipUrl: z.string().url().optional().nullable(),
+  audioClipUrl: z.string().url().refine(isOwnMediaUrl, "Upload audio via /api/media/upload").optional().nullable(),
 });
 
 export async function POST(request: NextRequest) {
@@ -42,8 +44,18 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    // Alert police and trusted contacts before answering, so the alert is not
+    // lost if the serverless function is frozen after the response.
+    const notified = await dispatchSosAlerts({
+      id: alert.id,
+      userId: user.id,
+      latitude,
+      longitude,
+    });
+
     return ok("SOS started", {
       sosId: alert.id,
+      notifiedCount: notified,
       status: alert.status,
       createdAt: alert.createdAt.toISOString(),
     });

@@ -1,9 +1,10 @@
-import { createHash } from "node:crypto";
 import { EvidenceType } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { requireUser } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
+import { audit } from "@/src/lib/audit/log";
+import { sha256OfStoredFile, storagePathFromUrl } from "@/src/lib/storage/crime-media";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -41,6 +42,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
   if (typeof input.fileUrl !== "string" || !input.fileUrl.trim()) {
     return fail("fileUrl is required", 400);
   }
+  const storagePath = storagePathFromUrl(input.fileUrl.trim());
+  if (!storagePath) {
+    return fail("Upload the file via /api/media/upload first", 400);
+  }
   if (typeof input.fileName !== "string" || !input.fileName.trim()) {
     return fail("fileName is required", 400);
   }
@@ -75,9 +80,12 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return fail("You are not assigned to this case", 403);
   }
 
-  const checksum = createHash("sha256")
-    .update(`${input.fileUrl}|${input.fileName}|${Date.now()}`)
-    .digest("hex");
+  // Chain of custody: hash the file's actual bytes as stored.
+  const digest = await sha256OfStoredFile(storagePath);
+  if (!digest) {
+    return fail("Could not read the uploaded file", 400);
+  }
+  const checksum = digest.sha256;
 
   const evidence = await prisma.evidence.create({
     data: {
@@ -86,11 +94,20 @@ export async function POST(request: NextRequest, context: RouteContext) {
       evidenceType,
       fileUrl: input.fileUrl.trim(),
       fileName: input.fileName.trim(),
-      fileSizeBytes: Math.max(0, Math.round(input.fileSizeBytes)),
+      fileSizeBytes: digest.size,
       description: typeof input.description === "string" ? input.description.trim() || null : null,
       capturedAt: new Date(),
       checksum,
     },
+  });
+
+  await audit({
+    request,
+    userId: user.id,
+    action: "POLICE_ADDED_EVIDENCE",
+    tableName: "evidence",
+    recordId: evidence.id,
+    newValues: { caseId: id, checksum },
   });
 
   return ok("Evidence saved", {

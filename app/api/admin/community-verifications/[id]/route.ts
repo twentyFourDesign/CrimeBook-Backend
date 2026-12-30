@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { UserRole, VerificationStatus } from "@prisma/client";
 import { z } from "zod";
+import { audit } from "@/src/lib/audit/log";
 import { requireUser, requireRole } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
@@ -68,6 +69,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       }),
     ]);
 
+    await audit({ request, userId: user.id, action: "ADMIN_COMMUNITY_VERIFICATION_APPROVED", tableName: "community_verifications", recordId: id });
     return ok("Applicant approved", { id, verificationStatus: VerificationStatus.APPROVED });
   }
 
@@ -80,5 +82,6 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     },
   });
 
+  await audit({ request, userId: user.id, action: "ADMIN_COMMUNITY_VERIFICATION_REJECTED", tableName: "community_verifications", recordId: id });
   return ok("Applicant rejected", { id, verificationStatus: VerificationStatus.REJECTED });
 }

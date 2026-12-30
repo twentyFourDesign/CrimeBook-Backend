@@ -202,6 +202,11 @@ model User {
   reports                 IncidentReport[]
   reportConfirmations     ReportConfirmation[]
   sosAlerts               SosAlert[]
+  sosPinSetting           SosPinSetting?
+  sosTrustedContacts      SosTrustedContact[] @relation("TrustedContactOwner")
+  sosTrustedBy            SosTrustedContact[] @relation("TrustedContactUser")
+  reportVotes             ReportVote[]
+  reportComments          ReportComment[]
   alertSubscriptions      AlertSubscription[]
   notifications           Notification[]
   communityGroupMembers   CommunityGroupMember[]
@@ -477,6 +482,8 @@ model IncidentReport {
   reporter         User?            @relation(fields: [reporterId], references: [id], onDelete: SetNull)
   media            ReportMedia[]
   confirmations    ReportConfirmation[]
+  votes            ReportVote[]
+  comments         ReportComment[]
   caseFile         CaseFile?
   alerts           Alert[]
   moderationActions ModerationAction[]
@@ -536,6 +543,41 @@ model ReportConfirmation {
 
   @@unique([reportId, userId])
   @@map("report_confirmations")
+}
+
+enum VoteType {
+  UPVOTE
+  DOWNVOTE
+}
+
+model ReportVote {
+  id        String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  reportId  String   @map("report_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  voteType  VoteType @map("vote_type")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  report IncidentReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, userId])
+  @@map("report_votes")
+}
+
+model ReportComment {
+  id        String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  reportId  String    @map("report_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  content   String
+  createdAt DateTime  @default(now()) @map("created_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  report IncidentReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([reportId, createdAt])
+  @@map("report_comments")
 }
 
 // Audit trail of report status changes
@@ -726,6 +768,10 @@ model SosAlert {
   audioClipUrl String?   @map("audio_clip_url")              // 10-second auto clip
   isSilent     Boolean   @default(false) @map("is_silent")   // discreet mode
   notifiedCount Int      @default(0) @map("notified_count")
+  // Duress: the user entered their duress PIN. The app shows the alert as cancelled,
+  // but it stays ACTIVE and is escalated to police.
+  isDuressActive    Boolean   @default(false) @map("is_duress_active")
+  duressActivatedAt DateTime? @map("duress_activated_at")
   resolvedAt   DateTime? @map("resolved_at")
   resolvedById String?   @map("resolved_by_id") @db.Uuid
   createdAt    DateTime  @default(now()) @map("created_at")
@@ -734,6 +780,7 @@ model SosAlert {
   user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   liveLocationLogs SosLocationLog[]
   emergencyContacts SosEmergencyContact[]
+  audioChunks      SosAudioChunk[]
 
   @@index([status])
   @@index([latitude, longitude])
@@ -769,6 +816,52 @@ model SosEmergencyContact {
   sosAlert SosAlert? @relation(fields: [sosId], references: [id], onDelete: SetNull)
 
   @@map("sos_emergency_contacts")
+}
+
+// Live audio recorded in chunks while an SOS is active
+model SosAudioChunk {
+  id        String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  sosId     String   @map("sos_id") @db.Uuid
+  fileUrl   String   @map("file_url")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  sosAlert SosAlert @relation(fields: [sosId], references: [id], onDelete: Cascade)
+
+  @@index([sosId, createdAt])
+  @@map("sos_audio_chunks")
+}
+
+// Cancellation and duress PINs (bcrypt hashes) for ending an SOS
+model SosPinSetting {
+  id              String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  userId          String   @unique @map("user_id") @db.Uuid
+  cancelPinHash   String   @map("cancel_pin_hash")
+  duressPinHash   String   @map("duress_pin_hash")
+  failedAttempts  Int      @default(0) @map("failed_attempts")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sos_pin_settings")
+}
+
+// People a user wants alerted when they trigger an SOS
+model SosTrustedContact {
+  id            String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  contactUserId String?  @map("contact_user_id") @db.Uuid   // set when the email belongs to a CrimeBook user
+  name          String
+  email         String
+  phone         String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  owner       User  @relation("TrustedContactOwner", fields: [userId], references: [id], onDelete: Cascade)
+  contactUser User? @relation("TrustedContactUser", fields: [contactUserId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, email])
+  @@index([contactUserId])
+  @@map("sos_trusted_contacts")
 }
 
 // =============================================================================
@@ -1170,4 +1263,14 @@ model SystemConfig {
   updatedAt   DateTime @updatedAt @map("updated_at")
 
   @@map("system_config")
+}
+
+// Shared fixed-window rate limit counters (see src/lib/auth/rate-limit.ts)
+model RateLimitBucket {
+  key     String   @id
+  count   Int
+  resetAt DateTime @map("reset_at")
+
+  @@index([resetAt])
+  @@map("rate_limit_buckets")
 }

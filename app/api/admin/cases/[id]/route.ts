@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { UserRole } from "@prisma/client";
+import { audit } from "@/src/lib/audit/log";
 import { requireUser, requireRole } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { serializeCaseStatusHistory } from "@/src/lib/cases/status-history";
@@ -107,6 +108,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
     }
 
     const rep = caseFile.report;
+
+    await audit({ request, userId: user.id, action: "ADMIN_VIEWED_CASE", tableName: "case_files", recordId: id });
 
     return ok("Case detail", {
       case: {

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireUser } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
+import { isOwnMediaUrl } from "@/src/lib/storage/crime-media";
 
 const bodySchema = z.object({
   badgeNumber: z.string().min(1).max(64),
@@ -11,7 +12,7 @@ const bodySchema = z.object({
   department: z.string().min(1).max(200),
   precinct: z.string().min(1).max(200),
   unitCode: z.string().max(64).optional(),
-  idDocumentUrl: z.string().url().optional(),
+  idDocumentUrl: z.string().url().refine(isOwnMediaUrl, "Upload the document via /api/media/upload").optional(),
 });
 
 export async function POST(request: NextRequest) {

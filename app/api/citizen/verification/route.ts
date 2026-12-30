@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireUser } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
+import { isOwnMediaUrl } from "@/src/lib/storage/crime-media";
 
 const applicantSchema = z.object({
   fullName: z.string().min(1).max(200),
@@ -19,7 +20,7 @@ const applicantSchema = z.object({
 const bodySchema = z.object({
   idDocumentType: z.enum(["national_id", "passport", "drivers_license"]),
   /** Real URL when uploading to storage; otherwise omitted and a placeholder is stored. */
-  idDocumentUrl: z.string().url().optional(),
+  idDocumentUrl: z.string().url().refine(isOwnMediaUrl, "Upload the document via /api/media/upload").optional(),
   applicant: applicantSchema,
 });
 

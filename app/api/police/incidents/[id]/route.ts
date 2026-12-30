@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { UserRole, CaseStatus, ReportStatus } from "@prisma/client";
+import { audit } from "@/src/lib/audit/log";
 import { requireUser } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
@@ -71,6 +72,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
   if (!report) {
     return fail("Report not found", 404);
   }
+
+  await audit({ request, userId: user.id, action: "POLICE_VIEWED_INCIDENT", tableName: "incident_reports", recordId: id });
 
   return ok("Incident detail", {
     report: {

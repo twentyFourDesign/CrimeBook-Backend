@@ -6,6 +6,7 @@ import { buildAppUserPayload } from "@/src/lib/auth/app-user";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
 import { verifySignupOtpSchema } from "@/src/lib/validation/auth";
+import { clientIp, isRateLimited } from "@/src/lib/auth/rate-limit";
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
@@ -17,6 +18,13 @@ export async function POST(request: NextRequest) {
 
   const { email, code } = parsed.data;
   const normalizedEmail = email.toLowerCase();
+  const ip = clientIp(request.headers);
+  if (
+    (await isRateLimited(`signup-otp-verify:${normalizedEmail}:${ip}`, 10, 10 * 60 * 1000)) ||
+    (await isRateLimited(`signup-otp-verify:${normalizedEmail}`, 15, 60 * 60 * 1000))
+  ) {
+    return fail("Too many attempts. Try again later.", 429);
+  }
 
   const result = await verifyOtp({
     email: normalizedEmail,

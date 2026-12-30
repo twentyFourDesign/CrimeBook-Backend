@@ -6,10 +6,10 @@ import { buildAppUserPayload } from "@/src/lib/auth/app-user";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
 import { otpVerifySchema } from "@/src/lib/validation/auth";
-import { isRateLimited } from "@/src/lib/auth/rate-limit";
+import { clientIp, isRateLimited } from "@/src/lib/auth/rate-limit";
 
 export async function POST(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for") ?? "local";
+  const ip = clientIp(request.headers);
   const body = await request.json().catch(() => null);
   const parsed = otpVerifySchema.safeParse(body);
 
@@ -18,7 +18,11 @@ export async function POST(request: NextRequest) {
   }
 
   const normalizedEmail = parsed.data.email.toLowerCase();
-  if (isRateLimited(`otp-verify:${normalizedEmail}:${ip}`, 10, 10 * 60 * 1000)) {
+  if (
+    (await isRateLimited(`otp-verify:${normalizedEmail}:${ip}`, 10, 10 * 60 * 1000)) ||
+    // Per-account cap, whatever the IP: bounds OTP guessing even across resends.
+    (await isRateLimited(`otp-verify:${normalizedEmail}`, 15, 60 * 60 * 1000))
+  ) {
     return fail("Too many attempts. Try again later.", 429);
   }
   const result = await verifyOtp({
