@@ -124,6 +124,9 @@ Kept apart from the police side: no research table links to users, reports or ca
 2. Load the archive. The first command checks the file, the second writes it:
    - `npx tsx scripts/import-archive.ts data/archive/2026-12-30-first-batch.json`
    - `npx tsx scripts/import-archive.ts data/archive/2026-12-30-first-batch.json --apply`
+   The records then show in the app as read-only reports credited to "CrimeBook Archive", and on the
+   archive layer of the citizen and admin maps. They are never written to `incident_reports`, so police
+   caseloads, the live heatmap and hotspots do not include them.
 3. Records start as unreviewed. Check each against its source at `/admin/research`.
 4. Optional comparison data: download the UCDP GED CSV and run `scripts/import-ucdp.ts`. It goes in
    `reference_events`, never in the archive.

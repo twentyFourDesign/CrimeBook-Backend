@@ -14,6 +14,7 @@ import {
   locationPrecision,
   possibleDuplicates,
 } from "../src/lib/research/archive-file";
+import { mapArea } from "../src/lib/research/places";
 
 async function main() {
   const file = process.argv.slice(2).find((a) => !a.startsWith("--"));
@@ -27,6 +28,10 @@ async function main() {
   const { batch, records } = parsed.data;
 
   for (const [a, b] of possibleDuplicates(records)) console.warn(`Possible duplicate: ${a} / ${b}`);
+  for (const r of records) {
+    if (r.lga && mapArea(r.state, r.lga)?.level !== "LGA")
+      console.warn(`${r.key}: no map position for ${r.lga}, so the map will show it under ${r.state}`);
+  }
   console.log(`${records.length} records are valid.`);
   if (!process.argv.includes("--apply")) {
     console.log("Check only. Add --apply to write.");

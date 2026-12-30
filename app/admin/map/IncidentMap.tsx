@@ -24,6 +24,16 @@ type Hotspot = {
   incidentCount: number;
 };
 
+type ArchiveArea = {
+  key: string;
+  level: "STATE" | "LGA";
+  name: string;
+  state: string;
+  latitude: number;
+  longitude: number;
+  count: number;
+};
+
 type AnalyticsPayload = {
   hotspots: Hotspot[];
 };
@@ -55,9 +65,11 @@ function MissingKey() {
 
 function IncidentMapInner({ apiKey }: { apiKey: string }) {
   const { accessToken, authHeaders } = useAdminSession();
-  const [viewMode, setViewMode] = useState<"incidents" | "hotspots" | "heatmap">("incidents");
+  const [viewMode, setViewMode] = useState<"incidents" | "hotspots" | "heatmap" | "archive">("incidents");
   const [points, setPoints] = useState<IncidentPt[]>([]);
   const [hotspots, setHotspots] = useState<Hotspot[]>([]);
+  const [archive, setArchive] = useState<ArchiveArea[]>([]);
+  const [selectedArea, setSelectedArea] = useState<ArchiveArea | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedPoint, setSelectedPoint] = useState<IncidentPt | null>(null);
@@ -80,9 +92,10 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
       params.set("pageSize", "500");
       
       const auth = authHeaders();
-      const [incRes, analyticsRes] = await Promise.all([
+      const [incRes, analyticsRes, archiveRes] = await Promise.all([
         fetch(`/api/admin/incidents?${params.toString()}`, { headers: auth }),
         fetch(`/api/admin/analytics`, { headers: auth }),
+        fetch(`/api/archive/map`, { headers: auth }),
       ]);
 
       const incPayload = (await incRes.json()) as ApiOk<{ items: IncidentPt[] }> | ApiErr;
@@ -95,6 +108,10 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
 
       if (analyticsRes.ok && analyticsPayload.success) {
         setHotspots(analyticsPayload.data.hotspots);
+      }
+      if (archiveRes.ok) {
+        const payload = (await archiveRes.json()) as ApiOk<{ areas: ArchiveArea[] }>;
+        setArchive(payload.data.areas);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load");
@@ -113,12 +130,12 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
 
   useEffect(() => {
     const map = mapRef.current;
-    const items = viewMode === "incidents" ? points : hotspots;
+    const items = viewMode === "archive" ? archive : viewMode === "incidents" ? points : hotspots;
     if (!map || items.length === 0) return;
     const bounds = new google.maps.LatLngBounds();
     items.forEach((p) => bounds.extend({ lat: p.latitude, lng: p.longitude }));
     map.fitBounds(bounds);
-  }, [points, hotspots, isLoaded, viewMode]);
+  }, [points, hotspots, archive, isLoaded, viewMode]);
 
   if (loadError) {
     return (
@@ -142,7 +159,7 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
                 ? "bg-slate-900 text-white"
                 : "text-slate-600 hover:bg-slate-50"
             }`}
-            onClick={() => { setViewMode("incidents"); setSelectedHotspot(null); }}
+            onClick={() => { setViewMode("incidents"); setSelectedArea(null); setSelectedHotspot(null); }}
           >
             Incidents
           </button>
@@ -153,7 +170,7 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
                 ? "bg-slate-900 text-white"
                 : "text-slate-600 hover:bg-slate-50"
             }`}
-            onClick={() => { setViewMode("hotspots"); setSelectedPoint(null); }}
+            onClick={() => { setViewMode("hotspots"); setSelectedArea(null); setSelectedPoint(null); }}
           >
             Intelligence (Hotspots)
           </button>
@@ -164,9 +181,20 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
                 ? "bg-slate-900 text-white"
                 : "text-slate-600 hover:bg-slate-50"
             }`}
-            onClick={() => { setViewMode("heatmap"); setSelectedPoint(null); setSelectedHotspot(null); }}
+            onClick={() => { setViewMode("heatmap"); setSelectedArea(null); setSelectedPoint(null); setSelectedHotspot(null); }}
           >
             Heatmap
+          </button>
+          <button
+            type="button"
+            className={`px-3 py-1.5 text-sm font-medium transition-colors ${
+              viewMode === "archive"
+                ? "bg-slate-900 text-white"
+                : "text-slate-600 hover:bg-slate-50"
+            }`}
+            onClick={() => { setViewMode("archive"); setSelectedPoint(null); setSelectedHotspot(null); }}
+          >
+            Archive
           </button>
         </div>
         <button
@@ -178,7 +206,10 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
         </button>
         {loading ? <span className="text-sm text-slate-500">Loading…</span> : null}
         <span className="text-sm text-slate-600 capitalize">
-          {viewMode}: {viewMode === "incidents" ? points.length : hotspots.length}
+          {viewMode}:{" "}
+          {viewMode === "archive"
+            ? archive.reduce((n, a) => n + a.count, 0)
+            : viewMode === "incidents" ? points.length : hotspots.length}
         </span>
       </div>
       {error ? (
@@ -233,7 +264,39 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
                     options={{ radius: 30, opacity: 0.6 }}
                   />
                 )
-              : null}
+              : archive.map((a) => (
+                  <Marker
+                    key={a.key}
+                    position={{ lat: a.latitude, lng: a.longitude }}
+                    label={{ text: String(a.count), color: "#ffffff", fontWeight: "700" }}
+                    icon={{
+                      path: google.maps.SymbolPath.CIRCLE,
+                      scale: a.level === "STATE" ? 16 : 11,
+                      fillColor: "#0F766E",
+                      fillOpacity: 1,
+                      strokeColor: "#ffffff",
+                      strokeWeight: 2,
+                    }}
+                    onClick={() => setSelectedArea(a)}
+                  />
+                ))}
+
+            {selectedArea && (
+              <InfoWindow
+                position={{ lat: selectedArea.latitude, lng: selectedArea.longitude }}
+                onCloseClick={() => setSelectedArea(null)}
+              >
+                <div className="p-2 min-w-[200px]">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {selectedArea.level === "LGA" ? `${selectedArea.name}, ${selectedArea.state}` : selectedArea.state}
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {selectedArea.count} archive {selectedArea.count === 1 ? "record" : "records"}.
+                    {selectedArea.level === "STATE" ? " Only the state is placed." : ""}
+                  </p>
+                </div>
+              </InfoWindow>
+            )}
 
             {selectedPoint && (
               <InfoWindow
@@ -287,7 +350,9 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
         </div>
       )}
       <p className="text-xs text-slate-500">
-        Map data © Google. Incident positions use coordinates from submitted reports.
+        {viewMode === "archive"
+          ? "Past incidents from published sources. Each marker is the middle of a state or local government area, not the place it happened. Area positions: GRID3."
+          : "Map data © Google. Incident positions use coordinates from submitted reports."}
       </p>
     </div>
   );
