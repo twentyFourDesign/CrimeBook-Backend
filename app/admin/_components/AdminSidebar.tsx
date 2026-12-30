@@ -35,6 +35,10 @@ const sections: {
       { href: "/admin/map", label: "Map", icon: "map" },
     ],
   },
+  {
+    title: "Research",
+    items: [{ href: "/admin/research", label: "Research data", icon: "chart" }],
+  },
 ];
 
 function Icon({ name }: { name: (typeof sections)[number]["items"][number]["icon"] }) {

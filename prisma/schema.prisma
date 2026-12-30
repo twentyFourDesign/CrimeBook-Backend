@@ -1274,3 +1274,252 @@ model RateLimitBucket {
   @@index([resetAt])
   @@map("rate_limit_buckets")
 }
+
+// =============================================================================
+// RESEARCH DATA
+// Kept apart from incident_reports on purpose: nothing here has a relation to
+// users, cases or police tables, and no police endpoint reads these tables.
+// =============================================================================
+
+enum ArchiveDatePrecision {
+  DAY
+  RANGE // the event ran over, or is only known to fall within, startDate–endDate
+  MONTH
+}
+
+enum ArchiveEventType {
+  ARMED_ATTACK
+  BOMBING
+  ABDUCTION
+  PRISON_ATTACK
+  COMMUNAL_CLASH
+  OTHER
+}
+
+enum ArchiveTargetType {
+  CIVILIANS
+  SECURITY_FORCES
+  SCHOOL
+  PLACE_OF_WORSHIP
+  MARKET_OR_TRANSPORT
+  PRISON
+  OTHER
+}
+
+enum ArchivePerpetrator {
+  JAS
+  ISWAP
+  BOKO_HARAM_UNSPECIFIED // before the 2016 split, or the source does not say which faction
+  BANDITS
+  OTHER_ARMED_GROUP
+  UNATTRIBUTED
+}
+
+/// Who, according to the cited source, made the attribution.
+enum ArchiveAttributionBasis {
+  CLAIMED
+  OFFICIAL
+  NGO
+  WITNESS
+  SUSPECTED
+  DISPUTED
+  NONE
+}
+
+enum ArchiveLocationPrecision {
+  PLACE
+  LGA
+  STATE
+}
+
+enum ArchiveReviewStatus {
+  UNREVIEWED
+  CONFIRMED
+  REJECTED
+}
+
+enum ArchiveSourceType {
+  NEWS_REPORT
+  OFFICIAL_STATEMENT
+  NGO_REPORT
+}
+
+/// One compilation run: says when, by whom and how its records were made.
+model ArchiveBatch {
+  id         String            @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  key        String            @unique
+  compiledOn DateTime          @map("compiled_on") @db.Date
+  compiledBy String            @map("compiled_by")
+  method     String
+  excludes   String?
+  createdAt  DateTime          @default(now()) @map("created_at")
+  incidents  ArchiveIncident[]
+
+  @@map("archive_batches")
+}
+
+model ArchiveIncident {
+  id                String                   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  key               String                   @unique
+  batchId           String                   @map("batch_id") @db.Uuid
+  startDate         DateTime                 @map("start_date") @db.Date
+  endDate           DateTime                 @map("end_date") @db.Date
+  datePrecision     ArchiveDatePrecision     @map("date_precision")
+  dateInferred      Boolean                  @map("date_inferred") // worked out from e.g. "on Tuesday" plus the publication date
+  state             String
+  lga               String?
+  place             String?
+  latitude          Float?
+  longitude         Float?
+  locationPrecision ArchiveLocationPrecision @map("location_precision")
+  eventType         ArchiveEventType         @map("event_type")
+  targetType        ArchiveTargetType        @map("target_type")
+  perpetrator       ArchivePerpetrator
+  attributionBasis  ArchiveAttributionBasis  @map("attribution_basis")
+  deathsMin         Int?                     @map("deaths_min")
+  deathsMax         Int?                     @map("deaths_max")
+  injuredMin        Int?                     @map("injured_min")
+  injuredMax        Int?                     @map("injured_max")
+  abductedMin       Int?                     @map("abducted_min")
+  abductedMax       Int?                     @map("abducted_max")
+  summary           String
+  note              String?
+  reviewStatus      ArchiveReviewStatus      @default(UNREVIEWED) @map("review_status")
+  reviewedAt        DateTime?                @map("reviewed_at")
+  createdAt         DateTime                 @default(now()) @map("created_at")
+  updatedAt         DateTime                 @updatedAt @map("updated_at")
+
+  batch   ArchiveBatch    @relation(fields: [batchId], references: [id])
+  sources ArchiveSource[]
+
+  @@index([state, startDate])
+  @@index([startDate])
+  @@map("archive_incidents")
+}
+
+model ArchiveSource {
+  id          String            @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  incidentId  String            @map("incident_id") @db.Uuid
+  url         String
+  publisher   String
+  title       String?
+  sourceType  ArchiveSourceType @map("source_type")
+  publishedOn DateTime?         @map("published_on") @db.Date
+  accessedOn  DateTime          @map("accessed_on") @db.Date
+
+  incident ArchiveIncident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@unique([incidentId, url])
+  @@map("archive_sources")
+}
+
+/// Events from published datasets (UCDP GED and similar). Loaded only to compare
+/// with the archive, never merged into it.
+model ReferenceEvent {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  dataset        String
+  datasetVersion String   @map("dataset_version")
+  datasetEventId String   @map("dataset_event_id")
+  licence        String
+  startDate      DateTime @map("start_date") @db.Date
+  endDate        DateTime @map("end_date") @db.Date
+  datePrecision  Int?     @map("date_precision")
+  state          String?
+  lga            String?
+  place          String?
+  latitude       Float?
+  longitude      Float?
+  wherePrecision Int?     @map("where_precision")
+  sideA          String?  @map("side_a")
+  sideB          String?  @map("side_b")
+  deathsLow      Int?     @map("deaths_low")
+  deathsBest     Int?     @map("deaths_best")
+  deathsHigh     Int?     @map("deaths_high")
+
+  @@unique([dataset, datasetVersion, datasetEventId])
+  @@index([state, startDate])
+  @@map("reference_events")
+}
+
+enum PilotReportStatus {
+  RECEIVED
+  VERIFIED
+  NOT_VERIFIED
+}
+
+enum PilotReporterRole {
+  SAW_IT
+  WAS_TOLD
+}
+
+enum PilotCheckStep {
+  COMPLETENESS
+  DUPLICATE
+  PARTNER_CONFIRMATION
+  MEDIA_MATCH
+}
+
+enum PilotCheckOutcome {
+  PASS
+  FAIL
+  UNCLEAR
+}
+
+/// A community reporting pilot. Closed until someone sets isOpen.
+model ResearchPilot {
+  id             String        @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  slug           String        @unique
+  name           String
+  state          String
+  lgas           String[]
+  south          Float // reports outside this box are refused
+  west           Float
+  north          Float
+  east           Float
+  isOpen         Boolean       @default(false) @map("is_open")
+  consentVersion String        @map("consent_version")
+  consentText    String        @map("consent_text")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  reports        PilotReport[]
+
+  @@map("research_pilots")
+}
+
+/// Anonymous by construction: no user id, IP, device, exact coordinates, free
+/// text, media or time of day. receivedOn is a date, not a timestamp.
+model PilotReport {
+  id             String            @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  pilotId        String            @map("pilot_id") @db.Uuid
+  receiptHash    String            @unique @map("receipt_hash") // lets the reporter withdraw
+  consentVersion String            @map("consent_version")
+  receivedOn     DateTime          @map("received_on") @db.Date
+  eventDate      DateTime          @map("event_date") @db.Date
+  eventType      ArchiveEventType  @map("event_type")
+  targetType     ArchiveTargetType @map("target_type")
+  reporterRole   PilotReporterRole @map("reporter_role")
+  lga            String
+  cellLatitude   Float?            @map("cell_latitude") // centre of a 0.05 degree cell (about 5.5 km)
+  cellLongitude  Float?            @map("cell_longitude")
+  status         PilotReportStatus @default(RECEIVED)
+
+  pilot  ResearchPilot @relation(fields: [pilotId], references: [id])
+  checks PilotCheck[]
+
+  @@index([pilotId, eventDate])
+  @@map("pilot_reports")
+}
+
+model PilotCheck {
+  id         String            @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  reportId   String            @map("report_id") @db.Uuid
+  step       PilotCheckStep
+  outcome    PilotCheckOutcome
+  checkedOn  DateTime          @map("checked_on") @db.Date
+  // MEDIA_MATCH: archive record it matches, if any
+  archiveKey String?           @map("archive_key")
+
+  report PilotReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, step])
+  @@map("pilot_checks")
+}

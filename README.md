@@ -114,3 +114,21 @@ Nearby police officers see the active SOS on their map and can respond.
    - `CRON_SECRET` (Vercel sets it for cron jobs) – hourly analytics recompute, see `vercel.json`
    - `EXPO_ACCESS_TOKEN` (optional) – only if Expo "enhanced push security" is enabled
    - `SOS_OFFICER_RADIUS_KM` (optional, default 25) – how far from an SOS officers are alerted
+
+## Research archive and reporting pilot
+
+Kept apart from the police side: no research table links to users, reports or cases, and only
+`SYSTEM_ADMIN` accounts can open `/admin/research` or its exports.
+
+1. Apply `prisma/migrations/20261230120000_research_data/migration.sql`. It only adds tables.
+2. Load the archive. The first command checks the file, the second writes it:
+   - `npx tsx scripts/import-archive.ts data/archive/2026-12-30-first-batch.json`
+   - `npx tsx scripts/import-archive.ts data/archive/2026-12-30-first-batch.json --apply`
+3. Records start as unreviewed. Check each against its source at `/admin/research`.
+4. Optional comparison data: download the UCDP GED CSV and run `scripts/import-ucdp.ts`. It goes in
+   `reference_events`, never in the archive.
+5. The pilot stays hidden in the app until a row in `research_pilots` has `is_open = true`. Do not open
+   one before ethics approval, a partner organisation and an approved consent text are in place.
+
+Archive rules: every record needs a page someone actually opened. Do not add records from ACLED, UCDP,
+Nigeria Watch, the Nigeria Security Tracker or Wikipedia, or the archive stops being independent of them.
