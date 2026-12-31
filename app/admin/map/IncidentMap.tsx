@@ -79,7 +79,7 @@ function riskColour(score: number) {
 function Popup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="min-w-52 p-1 font-sans text-sm text-ink">
-      <h3 className="font-heading text-xl">{title}</h3>
+      <h3 className="font-bold tracking-tight text-xl">{title}</h3>
       {children}
     </div>
   );

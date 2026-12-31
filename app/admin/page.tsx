@@ -137,7 +137,7 @@ export default function AdminOverviewPage() {
               href="/admin/verifications"
               className="flex min-h-36 flex-col justify-between bg-ink p-5 text-white hover:bg-brand lg:col-span-2"
             >
-              <span className="font-heading text-3xl leading-snug">
+              <span className="font-bold tracking-tight text-3xl leading-snug">
                 {waiting === 0
                   ? "Nobody is waiting to be verified"
                   : `${waiting} ${waiting === 1 ? "person is" : "people are"} waiting to be verified`}
