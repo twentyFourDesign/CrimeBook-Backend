@@ -103,9 +103,8 @@ export function AdminSidebar({ isOpen, onClose }: { isOpen: boolean; onClose: ()
       >
         <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-6">
           <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-xs font-bold text-white shadow-sm">
-              AD
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element -- static SVG, nothing to optimise */}
+            <img src="/crimebook-icon.svg" alt="CrimeBook" width={36} height={36} className="h-9 w-9 shrink-0" />
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Console</p>
               <p className="text-base font-semibold tracking-tight text-slate-900">Administration</p>
