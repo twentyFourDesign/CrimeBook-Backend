@@ -19,7 +19,7 @@ export function ForensicDashboard({ analysis }: { analysis: ForensicAnalysis }) 
   return (
     <div className="space-y-6">
       <p className="flex flex-wrap items-baseline gap-x-3">
-        <span className="font-heading text-5xl">{analysis.finalScore}</span>
+        <span className="font-bold tracking-tight text-5xl">{analysis.finalScore}</span>
         <span className="text-base">out of 100, {words(analysis.grade).toLowerCase()}</span>
       </p>
 

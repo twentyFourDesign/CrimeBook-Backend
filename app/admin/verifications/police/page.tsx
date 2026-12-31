@@ -115,7 +115,7 @@ export default function AdminPoliceVerificationsPage() {
           {items.map((p) => (
             <li key={p.id} className="grid gap-x-10 gap-y-4 border-t border-rule py-6 lg:grid-cols-2">
               <div>
-                <h2 className="font-heading text-2xl">{p.user.name}</h2>
+                <h2 className="font-bold tracking-tight text-2xl">{p.user.name}</h2>
                 <p className="mb-3 break-all text-base text-muted">{p.user.email}</p>
                 <Facts
                   items={[

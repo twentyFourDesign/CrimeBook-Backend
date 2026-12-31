@@ -1,16 +1,10 @@
 import type { Metadata } from "next";
-import { Commissioner, Gilda_Display } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 
-const commissioner = Commissioner({
-  variable: "--font-commissioner",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
-});
-
-const gilda = Gilda_Display({
-  variable: "--font-gilda",
-  subsets: ["latin"],
-  weight: "400",
 });
 
 export const metadata: Metadata = {
@@ -24,7 +18,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${commissioner.variable} ${gilda.variable} h-full antialiased`}>
+    <html lang="en" className={`${inter.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

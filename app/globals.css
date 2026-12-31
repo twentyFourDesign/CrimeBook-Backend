@@ -15,8 +15,7 @@
   --color-good: #17633d;
   --color-warn: #7a4a00;
   --color-warn-bg: #fbe8c4;
-  --font-sans: var(--font-commissioner);
-  --font-heading: var(--font-gilda);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
 }
 
 :root {
@@ -26,7 +25,7 @@
 body {
   background: #fff;
   color: var(--color-ink);
-  font-family: var(--font-commissioner), system-ui, sans-serif;
+  font-family: var(--font-inter), system-ui, sans-serif;
 }
 
 button:not(:disabled),

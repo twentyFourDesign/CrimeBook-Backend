@@ -28,7 +28,7 @@ export function PageTitle({ title, note, action }: { title: string; note?: React
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="font-heading text-4xl leading-tight">{title}</h1>
+        <h1 className="font-bold tracking-tight text-4xl leading-tight">{title}</h1>
         {note ? <p className="mt-1 max-w-3xl text-base text-muted">{note}</p> : null}
       </div>
       {action}
@@ -51,7 +51,7 @@ export function Section({
     <section className="min-w-0 border-t border-rule pt-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-heading text-2xl leading-snug">{title}</h2>
+          <h2 className="font-bold tracking-tight text-2xl leading-snug">{title}</h2>
           {note ? <p className="mt-1 max-w-3xl text-base text-muted">{note}</p> : null}
         </div>
         {action}
@@ -85,7 +85,7 @@ export function Figures({ items }: { items: { label: string; value: string | num
       {items.map((f) => (
         <div key={f.label} className="flex flex-col border-b border-rule py-4">
           <dt className="order-2 text-base font-semibold">{f.label}</dt>
-          <dd className="order-1 font-heading text-4xl leading-tight">
+          <dd className="order-1 font-bold tracking-tight text-4xl leading-tight">
             {typeof f.value === "number" ? f.value.toLocaleString() : f.value}
           </dd>
           {f.note ? <dd className="order-3 text-sm text-muted">{f.note}</dd> : null}

@@ -75,7 +75,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           }}
         >
           <div>
-            <h1 className="font-heading text-4xl">Sign in</h1>
+            <h1 className="font-bold tracking-tight text-4xl">Sign in</h1>
             <p className="mt-1 text-base text-muted">For CrimeBook administrators.</p>
           </div>
           <Label text="Email">
