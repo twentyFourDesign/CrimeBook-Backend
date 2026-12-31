@@ -132,3 +132,13 @@ Kept apart from the police side: no research table links to users, reports or ca
 
 Archive rules: every record needs a page someone actually opened. Do not add records from ACLED, UCDP,
 Nigeria Watch, the Nigeria Security Tracker or Wikipedia, or the archive stops being independent of them.
+
+## Crime types
+
+`src/lib/reports/crime-types.ts` lists every type the app's report form offers and the category each is
+saved as. A new type needs an entry there, a value in the `CrimeCategory` enum with a migration, and an
+entry in the app's form.
+
+Apply `prisma/migrations/20261231010000_crime_types/migration.sql` after the two migrations above, and
+**before** deploying this code: reading or saving any report fails without it. It only adds
+values and one column, and can be run twice.

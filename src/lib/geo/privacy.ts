@@ -6,13 +6,15 @@ import { CrimeCategory, UserRole } from "@prisma/client";
  * Police and admins see stored coordinates. Everyone else sees coordinates
  * snapped to a grid: about 110 m for most crimes and about 1.1 km for crimes
  * where an exact pin could expose a victim's home (domestic violence,
- * kidnapping, missing persons). For those, the free-text address is hidden too.
+ * kidnapping, missing persons, stalking, harassment). For those, the free-text address is hidden too.
  */
 
 const SENSITIVE_CATEGORIES = new Set<CrimeCategory>([
   CrimeCategory.DOMESTIC_VIOLENCE,
   CrimeCategory.KIDNAPPING,
   CrimeCategory.MISSING_PERSON,
+  CrimeCategory.STALKING,
+  CrimeCategory.HARASSMENT,
 ]);
 
 export const PRIVILEGED_ROLES = new Set<UserRole>([

@@ -125,6 +125,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
         report: {
           id: rep.id,
           crimeCategory: rep.crimeCategory,
+          otherCrimeType: rep.otherCrimeType,
           title: rep.title,
           description: rep.description,
           status: rep.status,

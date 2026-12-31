@@ -60,6 +60,7 @@ export async function GET(request: NextRequest) {
       select: {
         id: true,
         crimeCategory: true,
+        otherCrimeType: true,
         title: true,
         status: true,
         visibility: true,
@@ -81,6 +82,7 @@ export async function GET(request: NextRequest) {
   const items = rows.map((r) => ({
     id: r.id,
     crimeCategory: r.crimeCategory,
+    otherCrimeType: r.otherCrimeType,
     title: r.title,
     status: r.status,
     visibility: r.visibility,

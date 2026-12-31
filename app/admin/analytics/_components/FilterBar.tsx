@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 
+import type { CrimeCategory } from "@prisma/client";
+import { CRIME_CATEGORIES } from "@/src/lib/reports/crime-types";
+
 export const CATEGORY_COLORS: Record<string, string> = {
   ROBBERY: "#ef4444",
   ASSAULT: "#f97316",
@@ -13,8 +16,18 @@ export const CATEGORY_COLORS: Record<string, string> = {
   VANDALISM: "#84cc16",
   DRUG_ACTIVITY: "#14b8a6",
   TRAFFIC_CRIME: "#64748b",
+  HOMICIDE: "#111827",
+  BURGLARY: "#b45309",
+  THEFT: "#d97706",
+  VEHICLE_CRIME: "#0891b2",
+  ARSON: "#ea580c",
+  CYBERCRIME: "#0284c7",
+  HARASSMENT: "#be185d",
+  STALKING: "#6d28d9",
+  DISTURBANCE: "#854d0e",
+  WEAPON_VIOLATION: "#991b1b",
   OTHER: "#94a3b8",
-};
+} satisfies Record<CrimeCategory, string>;
 
 export const STATUS_COLORS: Record<string, string> = {
   SUBMITTED: "#6366f1",
@@ -26,12 +39,6 @@ export const STATUS_COLORS: Record<string, string> = {
   REJECTED: "#ef4444",
   ARCHIVED: "#94a3b8",
 };
-
-const ALL_CATEGORIES = [
-  "ROBBERY", "ASSAULT", "KIDNAPPING", "DOMESTIC_VIOLENCE", "FRAUD",
-  "MISSING_PERSON", "SUSPICIOUS_ACTIVITY", "VANDALISM", "DRUG_ACTIVITY",
-  "TRAFFIC_CRIME", "OTHER",
-];
 
 const ALL_STATUSES = [
   "SUBMITTED", "COMMUNITY_CONFIRMED", "POLICE_VERIFIED",
@@ -152,7 +159,7 @@ export function FilterBar({
                 )}
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {ALL_CATEGORIES.map((c) => {
+                {CRIME_CATEGORIES.map((c) => {
                   const active = filters.categories.includes(c);
                   const color = CATEGORY_COLORS[c];
                   return (
