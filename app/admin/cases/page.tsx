@@ -159,7 +159,7 @@ export default function AdminCasesPage() {
                   <td className="px-4 py-3">
                     <Link
                       href={`/admin/cases/${c.id}`}
-                      className="font-mono text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline"
+                      className="font-mono text-sm font-semibold text-brand hover:text-brand-dark hover:underline"
                     >
                       {c.caseNumber}
                     </Link>

@@ -105,7 +105,7 @@ export function FilterBar({
                 type="button"
                 className={`flex-1 px-2.5 py-1.5 text-[10px] font-bold transition-all duration-150 sm:flex-none sm:px-3 sm:text-xs ${
                   filters.timeRange === tr.value
-                    ? "bg-indigo-600 text-white shadow-sm"
+                    ? "bg-brand text-white shadow-sm"
                     : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
                 }`}
                 onClick={() => onChange({ ...filters, timeRange: tr.value })}
@@ -124,7 +124,7 @@ export function FilterBar({
             type="button"
             className={`flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 px-3 py-2 text-xs font-semibold transition-all duration-150 sm:w-auto sm:py-1.5 ${
               filters.categories.length > 0
-                ? "border-indigo-300 bg-indigo-50 text-indigo-700"
+                ? "border-brand/40 bg-brand/5 text-brand"
                 : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             }`}
             onClick={() => { setCatOpen((v) => !v); setStatusOpen(false); }}
@@ -132,7 +132,7 @@ export function FilterBar({
             <AdminIcon name="category" className="h-3.5 w-3.5" />
             Categories
             {filters.categories.length > 0 && (
-              <span className="ml-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
+              <span className="ml-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-white">
                 {filters.categories.length}
               </span>
             )}
@@ -143,7 +143,7 @@ export function FilterBar({
                 <span className="text-xs font-semibold text-slate-500">Filter by category</span>
                 {filters.categories.length > 0 && (
                   <button
-                    className="text-[10px] font-medium text-indigo-600 hover:underline"
+                    className="text-[10px] font-medium text-brand hover:underline"
                     onClick={() => onChange({ ...filters, categories: [] })}
                   >
                     Clear all
@@ -183,7 +183,7 @@ export function FilterBar({
             type="button"
             className={`flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 px-3 py-2 text-xs font-semibold transition-all duration-150 sm:w-auto sm:py-1.5 ${
               filters.statuses.length > 0
-                ? "border-violet-300 bg-violet-50 text-violet-700"
+                ? "border-brand/40 bg-brand/5 text-brand"
                 : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             }`}
             onClick={() => { setStatusOpen((v) => !v); setCatOpen(false); }}
@@ -191,7 +191,7 @@ export function FilterBar({
             <AdminIcon name="status" className="h-3.5 w-3.5" />
             Status
             {filters.statuses.length > 0 && (
-              <span className="ml-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-violet-600 text-[10px] font-bold text-white">
+              <span className="ml-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-white">
                 {filters.statuses.length}
               </span>
             )}
@@ -202,7 +202,7 @@ export function FilterBar({
                 <span className="text-xs font-semibold text-slate-500">Filter by status</span>
                 {filters.statuses.length > 0 && (
                   <button
-                    className="text-[10px] font-medium text-violet-600 hover:underline"
+                    className="text-[10px] font-medium text-brand hover:underline"
                     onClick={() => onChange({ ...filters, statuses: [] })}
                   >
                     Clear all

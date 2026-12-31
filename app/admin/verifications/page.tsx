@@ -33,7 +33,7 @@ export default function UnifiedAdminVerificationsPage() {
                 whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium
                 ${
                   activeTab === tab.id
-                    ? "border-blue-600 text-blue-600"
+                    ? "border-brand text-brand"
                     : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700"
                 }
               `}

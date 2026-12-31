@@ -165,7 +165,7 @@ export default function AdminCaseDetailPage() {
   if (error || !data) {
     return (
       <div className="space-y-4">
-        <Link href="/admin/cases" className="text-sm font-medium text-blue-600 hover:underline">
+        <Link href="/admin/cases" className="text-sm font-medium text-brand hover:underline">
           ← Back to cases
         </Link>
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>
@@ -180,7 +180,7 @@ export default function AdminCaseDetailPage() {
     <div className="space-y-8 pb-12">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Link href="/admin/cases" className="text-sm font-medium text-blue-600 hover:underline">
+          <Link href="/admin/cases" className="text-sm font-medium text-brand hover:underline">
             ← All cases
           </Link>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{data.caseNumber}</h1>
@@ -239,7 +239,7 @@ export default function AdminCaseDetailPage() {
           </p>
           <p>
             <span className="text-slate-500">Where:</span> {rep.locationLabel || rep.locationAddress || "—"}{" "}
-            <a href={mapsUrl} target="_blank" rel="noreferrer" className="ml-1 text-blue-600 hover:underline">
+            <a href={mapsUrl} target="_blank" rel="noreferrer" className="ml-1 text-brand hover:underline">
               Open in Maps
             </a>
           </p>
@@ -290,7 +290,7 @@ export default function AdminCaseDetailPage() {
                   href={m.fileUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-blue-600 hover:underline"
+                  className="text-brand hover:underline"
                 >
                   Open file
                 </a>
@@ -347,7 +347,7 @@ export default function AdminCaseDetailPage() {
                   {new Date(e.capturedAt).toLocaleString()}
                 </p>
                 {e.description ? <p className="mt-1 text-slate-700">{e.description}</p> : null}
-                <a href={e.fileUrl} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
+                <a href={e.fileUrl} target="_blank" rel="noreferrer" className="text-brand hover:underline">
                   Open file
                 </a>
               </li>

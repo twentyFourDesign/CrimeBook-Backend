@@ -122,7 +122,7 @@ export default function AdminOverviewPage() {
         <button
           onClick={computeAnalytics}
           disabled={computing}
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-dark disabled:opacity-50"
         >
           {computing ? "Computing..." : "Refresh Intelligence"}
         </button>
@@ -181,7 +181,7 @@ export default function AdminOverviewPage() {
                 <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                     <h2 className="text-sm font-semibold text-slate-900">High-Risk Hotspots</h2>
-                    <Link href="/admin/map" className="text-xs font-medium text-blue-600 hover:underline">View on map</Link>
+                    <Link href="/admin/map" className="text-xs font-medium text-brand hover:underline">View on map</Link>
                   </div>
                   <div className="mt-4 divide-y divide-slate-100">
                     {analytics.hotspots.slice(0, 5).map((h) => (
@@ -244,17 +244,17 @@ export default function AdminOverviewPage() {
                 <h2 className="text-sm font-semibold text-slate-900">Quick links</h2>
                 <ul className="mt-3 space-y-2 text-sm">
                   <li>
-                    <Link className="font-medium text-blue-600 hover:underline" href="/admin/verifications">
+                    <Link className="font-medium text-brand hover:underline" href="/admin/verifications">
                       Verification queue
                     </Link>
                   </li>
                   <li>
-                    <Link className="font-medium text-blue-600 hover:underline" href="/admin/map">
+                    <Link className="font-medium text-brand hover:underline" href="/admin/map">
                       Incident map
                     </Link>
                   </li>
                   <li>
-                    <Link className="font-medium text-blue-600 hover:underline" href="/admin/analytics">
+                    <Link className="font-medium text-brand hover:underline" href="/admin/analytics">
                       Detailed Analytics
                     </Link>
                   </li>

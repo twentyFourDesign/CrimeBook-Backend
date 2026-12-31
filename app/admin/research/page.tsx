@@ -151,7 +151,7 @@ export default function ResearchPage() {
                 </p>
                 {r.note && <p className="text-slate-500">{r.note}</p>}
                 {r.sources.map((s) => (
-                  <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" className="mr-3 text-blue-700 underline">
+                  <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" className="mr-3 text-brand underline">
                     {s.publisher}
                   </a>
                 ))}

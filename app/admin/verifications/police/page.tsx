@@ -182,7 +182,7 @@ export default function AdminPoliceVerificationsPage() {
                   href={p.idDocumentUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-2 inline-block truncate text-xs text-blue-600 hover:underline"
+                  className="mt-2 inline-block truncate text-xs text-brand hover:underline"
                 >
                   Open document
                 </a>

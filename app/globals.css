@@ -6,6 +6,9 @@
 }
 
 @theme inline {
+  /* CrimeBook logo blue and navy */
+  --color-brand: #095497;
+  --color-brand-dark: #05346c;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);

@@ -89,13 +89,13 @@ export function AdminSidebar({ isOpen, onClose }: { isOpen: boolean; onClose: ()
                         onClick={() => onClose()}
                         className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                           active
-                            ? "active bg-blue-50 text-blue-900 shadow-sm ring-1 ring-blue-100/80"
+                            ? "active bg-brand/5 text-brand-dark shadow-sm ring-1 ring-brand/10"
                             : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                         }`}
                       >
                         <AdminIcon
                           name={item.icon}
-                          className="h-5 w-5 shrink-0 text-slate-500 group-[.active]:text-[#095497]"
+                          className="h-5 w-5 shrink-0 text-slate-500 group-[.active]:text-brand"
                         />
                         <span>{item.label}</span>
                       </Link>

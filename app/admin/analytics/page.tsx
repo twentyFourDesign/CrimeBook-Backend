@@ -323,7 +323,7 @@ export default function AnalyticsPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 shadow-md">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand shadow-md">
               <AdminIcon name="chart" className="h-5 w-5 text-white" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
@@ -337,7 +337,7 @@ export default function AnalyticsPage() {
         <button
           onClick={computeAnalytics}
           disabled={computing}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:from-indigo-700 hover:to-purple-700 disabled:opacity-60 sm:w-auto"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-brand-dark disabled:opacity-60 sm:w-auto"
         >
           <AdminIcon name="refresh" className={`h-4 w-4 ${computing ? "animate-spin" : ""}`} />
           {computing ? "Computing…" : "Refresh Intelligence"}
@@ -353,7 +353,7 @@ export default function AnalyticsPage() {
       {loading ? (
         <div className="flex h-64 items-center justify-center">
           <div className="flex flex-col items-center gap-3">
-            <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-100 border-t-indigo-600" />
+            <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-100 border-t-brand" />
             <p className="text-sm text-slate-500">Loading analytics…</p>
           </div>
         </div>
