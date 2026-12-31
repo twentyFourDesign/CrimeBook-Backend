@@ -39,6 +39,9 @@ export async function GET(request: NextRequest) {
   // 3. Define Achievement Goals with Progress
   const goals = [];
 
+  // Only verified citizens can confirm reports, so say what the goal needs.
+  const needsId = fullUser.role === UserRole.CITIZEN ? ". You need a verified ID first" : "";
+
   if (fullUser.role === UserRole.CITIZEN || fullUser.role === UserRole.VERIFIED_COMMUNITY_MEMBER) {
     goals.push(
       {
@@ -62,7 +65,7 @@ export async function GET(request: NextRequest) {
       {
         id: "helper_1",
         title: "Community Helper",
-        description: "Verify your first neighborhood report",
+        description: `Confirm your first neighborhood report${needsId}`,
         current: confirmationCount,
         target: 1,
         icon: "checkmark-circle-outline",
@@ -71,7 +74,7 @@ export async function GET(request: NextRequest) {
       {
         id: "vigilante",
         title: "Vigilante",
-        description: "Verify 10 neighborhood reports",
+        description: `Confirm 10 neighborhood reports${needsId}`,
         current: confirmationCount,
         target: 10,
         icon: "shield-half-outline",

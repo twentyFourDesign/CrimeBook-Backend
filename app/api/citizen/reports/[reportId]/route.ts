@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { getConfirmAccess } from "@/src/lib/auth/confirm-access";
 import { requireUser } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { prisma } from "@/src/lib/prisma";
@@ -58,6 +59,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
     },
   });
 
+  const confirmAccess = await getConfirmAccess(user);
+
   const isOwnReport = report.reporterId === user.id;
   const location =
     isOwnReport || canSeeExactLocation(user.role)
@@ -90,6 +93,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
       communityConfirmCount: report.communityConfirmCount,
       isPoliceVerified: report.isPoliceVerified,
       createdAt: report.createdAt.toISOString(),
+      confirmAccess,
       myConfirmation: myConfirmation
         ? {
             isConfirmed: myConfirmation.isConfirmed,
