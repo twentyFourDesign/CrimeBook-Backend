@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
+import { CONFIRM_DENIED_MESSAGE, getConfirmAccess } from "@/src/lib/auth/confirm-access";
 import { requireUser } from "@/src/lib/auth/guard";
 import { fail, ok } from "@/src/lib/http/response";
 import { awardPoints } from "@/src/lib/gamification/award";
@@ -59,6 +60,12 @@ export async function POST(request: NextRequest, context: RouteContext) {
   const { error, user } = await requireUser(request);
   if (error || !user) {
     return fail(error ?? "Unauthorized", 401);
+  }
+
+  // Applies to disputes too. Confirmations made before this rule are kept as they are.
+  const access = await getConfirmAccess(user);
+  if (access !== "allowed") {
+    return fail(CONFIRM_DENIED_MESSAGE[access], 403, { confirmAccess: access });
   }
 
   const { reportId } = await context.params;
