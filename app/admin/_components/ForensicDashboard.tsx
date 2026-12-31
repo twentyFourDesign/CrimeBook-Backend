@@ -1,4 +1,4 @@
-import React from "react";
+import { words } from "../_lib/format";
 
 export interface ForensicSignal {
   label: string;
@@ -18,83 +18,38 @@ export interface ForensicAnalysis {
 export function ForensicDashboard({ analysis }: { analysis: ForensicAnalysis }) {
   return (
     <div className="space-y-6">
-      <div className="flex flex-col items-center justify-center py-4">
-        {/* Score Ring */}
-        <div 
-          className="flex h-32 w-32 items-center justify-center rounded-full border-4 shadow-sm"
-          style={{ borderColor: analysis.gradeColor }}
-        >
-          <div className="text-center">
-            <div className="flex items-baseline justify-center">
-              <span className="text-4xl font-black" style={{ color: analysis.gradeColor }}>
-                {analysis.finalScore}
-              </span>
-              <span className="mx-1 text-slate-300 font-bold">/</span>
-              <span className="text-slate-400 font-bold">100</span>
-            </div>
-            <div className="text-[10px] font-extrabold uppercase tracking-widest" style={{ color: analysis.gradeColor }}>
-              {analysis.grade}
-            </div>
-          </div>
-        </div>
-      </div>
+      <p className="flex flex-wrap items-baseline gap-x-3">
+        <span className="font-heading text-5xl">{analysis.finalScore}</span>
+        <span className="text-base">out of 100, {words(analysis.grade).toLowerCase()}</span>
+      </p>
 
-      {/* Signals Breakdown */}
-      <div>
-        <h3 className="mb-4 text-[10px] font-bold tracking-[0.15em] text-slate-400 uppercase">
-          SIGNAL ANALYSIS BREAKDOWN
-        </h3>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Object.values(analysis.signals).map((sig) => (
-            <div key={sig.label} className="rounded-lg border border-slate-100 bg-slate-50/50 p-3">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-[11px] font-bold text-slate-700">{sig.label}</span>
-                <span 
-                  className="text-xs font-black"
-                  style={{ color: sig.score >= 70 ? "#059669" : sig.score >= 40 ? "#D97706" : "#DC2626" }}
-                >
-                  {sig.score}
-                </span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                <div 
-                  className="h-full rounded-full transition-all duration-1000"
-                  style={{ 
-                    width: `${sig.score}%`, 
-                    backgroundColor: sig.score >= 70 ? "#059669" : sig.score >= 40 ? "#D97706" : "#DC2626" 
-                  }}
-                />
-              </div>
-              <p className="mt-2 font-mono text-[9px] text-slate-400 leading-tight">
-                {sig.detail}
-              </p>
+      <ul className="grid gap-x-10 sm:grid-cols-2">
+        {Object.values(analysis.signals).map((sig) => (
+          <li key={sig.label} className="border-t border-rule py-3 text-base">
+            <div className="flex justify-between gap-4 font-bold">
+              <span>{sig.label}</span>
+              <span className="tabular-nums">{sig.score}</span>
             </div>
-          ))}
-        </div>
-      </div>
+            <div className="my-2 h-1.5 bg-pale" aria-hidden="true">
+              <div className="h-full bg-brand" style={{ width: `${sig.score}%` }} />
+            </div>
+            <p className="text-muted">{sig.detail}</p>
+          </li>
+        ))}
+      </ul>
 
-      {/* Flags */}
-      <div>
-        <h3 className="mb-3 text-[10px] font-bold tracking-[0.15em] text-slate-400 uppercase">
-          FORENSIC FLAGS
-        </h3>
-        <div className="flex flex-wrap gap-2 text-[10px]">
-          {analysis.allFlags.map((flag) => (
-            <span 
-              key={flag} 
-              className="rounded-full border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-600 shadow-sm"
-            >
-              {flag}
-            </span>
-          ))}
+      {analysis.allFlags.length ? (
+        <div>
+          <h3 className="text-base font-bold">What the check noticed</h3>
+          <ul className="mt-1 list-disc pl-5 text-base">
+            {analysis.allFlags.map((flag) => (
+              <li key={flag}>{words(flag)}</li>
+            ))}
+          </ul>
         </div>
-      </div>
+      ) : null}
 
-      <div className="border-t border-slate-100 pt-4 text-center">
-        <p className="font-mono text-[9px] text-slate-300">
-          REPORT_HASH: {analysis.reportHash} • ENGINE: neural_forensics_v4.2
-        </p>
-      </div>
+      <p className="break-all text-sm text-muted">Report fingerprint: {analysis.reportHash}</p>
     </div>
   );
 }

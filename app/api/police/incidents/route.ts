@@ -68,6 +68,7 @@ export async function GET(request: NextRequest) {
     select: {
       id: true,
       crimeCategory: true,
+      otherCrimeType: true,
       status: true,
       latitude: true,
       longitude: true,
@@ -85,6 +86,7 @@ export async function GET(request: NextRequest) {
     incidents: incidents.map((r) => ({
       id: r.id,
       crimeCategory: r.crimeCategory,
+      otherCrimeType: r.otherCrimeType,
       status: r.status,
       latitude: r.latitude,
       longitude: r.longitude,

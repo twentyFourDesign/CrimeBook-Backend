@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Btn, control, ErrorNote, Facts, Label } from "../../_components/ui";
+import { when, words } from "../../_lib/format";
 import { useAdminSession } from "../../_lib/admin-session";
 
 type VerificationItem = {
@@ -85,96 +87,71 @@ export default function AdminCommunityVerificationsPage() {
   };
 
   return (
-    <div className="space-y-4">
-
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="text-sm font-medium text-slate-700">
-          Status
-          <select
-            className="ml-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as (typeof STATUSES)[number])}
-          >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-          disabled={loading}
-          onClick={load}
+    <div className="space-y-5">
+      <Label text="Show" className="sm:max-w-xs">
+        <select
+          className={control}
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as (typeof STATUSES)[number])}
         >
-          Refresh
-        </button>
-        {loading ? <span className="text-sm text-slate-500">Loading…</span> : null}
-      </div>
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {s === "PENDING" ? "Waiting" : words(s)}
+            </option>
+          ))}
+        </select>
+      </Label>
 
-      {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
 
-      {items.length === 0 && !loading ? (
-        <p className="text-sm text-slate-600">No items in this queue.</p>
+      {items.length === 0 ? (
+        <p className="border-t border-rule pt-5 text-base text-muted">{loading ? "Loading…" : "Nobody here."}</p>
       ) : (
-        <ul className="space-y-4">
+        <ul>
           {items.map((v) => (
-            <li key={v.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="font-medium text-slate-900">{v.user.name}</p>
-                  <p className="text-sm text-slate-600">{v.user.email}</p>
-                  <p className="mt-2 text-xs text-slate-500">
-                    Doc: {v.idDocumentType} · Submitted {new Date(v.submittedAt).toLocaleString()}
-                  </p>
-                  {v.reviewNotes ? (
-                    <pre className="mt-2 max-h-40 overflow-auto rounded bg-slate-50 p-2 text-xs text-slate-700">
-                      {v.reviewNotes}
-                    </pre>
-                  ) : null}
-                </div>
+            <li key={v.id} className="grid gap-x-10 gap-y-4 border-t border-rule py-6 lg:grid-cols-2">
+              <div>
+                <h2 className="font-heading text-2xl">{v.user.name}</h2>
+                <p className="mb-3 break-all text-base text-muted">{v.user.email}</p>
+                <Facts
+                  items={[
+                    ["Document", words(v.idDocumentType)],
+                    ["Sent", when(v.submittedAt)],
+                    ["Review note", v.reviewNotes ? <span className="whitespace-pre-wrap">{v.reviewNotes}</span> : null],
+                  ]}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <a
+                  href={v.idDocumentUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex min-h-14 items-center justify-between bg-pale px-4 text-base font-bold hover:bg-sky"
+                >
+                  Open the document
+                  <span aria-hidden="true">→</span>
+                </a>
                 {statusFilter === "PENDING" ? (
-                  <div className="flex flex-col gap-2 sm:min-w-[200px]">
-                    <textarea
-                      className="rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-900"
-                      placeholder="Optional note"
-                      rows={2}
-                      value={noteById[v.id] ?? ""}
-                      onChange={(e) => setNoteById((m) => ({ ...m, [v.id]: e.target.value }))}
-                    />
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        className="flex-1 rounded-lg bg-emerald-600 px-2 py-1.5 text-xs font-medium text-white disabled:opacity-50"
-                        disabled={loading}
-                        onClick={() => patchVerification(v.id, "approve")}
-                      >
+                  <>
+                    <Label text="Note (optional)" className="mt-3">
+                      <textarea
+                        className={control}
+                        rows={2}
+                        value={noteById[v.id] ?? ""}
+                        onChange={(e) => setNoteById((m) => ({ ...m, [v.id]: e.target.value }))}
+                      />
+                    </Label>
+                    <div className="grid grid-cols-2 gap-1">
+                      <Btn disabled={loading} onClick={() => patchVerification(v.id, "approve")}>
                         Approve
-                      </button>
-                      <button
-                        type="button"
-                        className="flex-1 rounded-lg bg-red-600 px-2 py-1.5 text-xs font-medium text-white disabled:opacity-50"
-                        disabled={loading}
-                        onClick={() => patchVerification(v.id, "reject")}
-                      >
+                      </Btn>
+                      <Btn tone="danger" disabled={loading} onClick={() => patchVerification(v.id, "reject")}>
                         Reject
-                      </button>
+                      </Btn>
                     </div>
-                  </div>
+                  </>
                 ) : null}
               </div>
-              <a
-                href={v.idDocumentUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2 inline-block truncate text-xs text-blue-600 hover:underline"
-                title={v.idDocumentUrl}
-              >
-                Open document
-              </a>
             </li>
           ))}
         </ul>

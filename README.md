@@ -124,6 +124,9 @@ Kept apart from the police side: no research table links to users, reports or ca
 2. Load the archive. The first command checks the file, the second writes it:
    - `npx tsx scripts/import-archive.ts data/archive/2026-12-30-first-batch.json`
    - `npx tsx scripts/import-archive.ts data/archive/2026-12-30-first-batch.json --apply`
+   The records then show in the app as read-only reports credited to "CrimeBook Archive", and on the
+   archive layer of the citizen and admin maps. They are never written to `incident_reports`, so police
+   caseloads, the live heatmap and hotspots do not include them.
 3. Records start as unreviewed. Check each against its source at `/admin/research`.
 4. Optional comparison data: download the UCDP GED CSV and run `scripts/import-ucdp.ts`. It goes in
    `reference_events`, never in the archive.
@@ -132,3 +135,13 @@ Kept apart from the police side: no research table links to users, reports or ca
 
 Archive rules: every record needs a page someone actually opened. Do not add records from ACLED, UCDP,
 Nigeria Watch, the Nigeria Security Tracker or Wikipedia, or the archive stops being independent of them.
+
+## Crime types
+
+`src/lib/reports/crime-types.ts` lists every type the app's report form offers and the category each is
+saved as. A new type needs an entry there, a value in the `CrimeCategory` enum with a migration, and an
+entry in the app's form.
+
+Apply `prisma/migrations/20261231010000_crime_types/migration.sql` after the two migrations above, and
+**before** deploying this code: reading or saving any report fails without it. It only adds
+values and one column, and can be run twice.

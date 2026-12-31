@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Btn, control, DataTable, ErrorNote, Label, Pager, PageTitle } from "../_components/ui";
+import { roleName, words } from "../_lib/format";
 import { useAdminSession } from "../_lib/admin-session";
 
 const USER_ROLES = [
@@ -126,194 +128,109 @@ export function UsersAdminTable({ title, description, fixedRoles }: Props) {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-        <p className="mt-1 text-sm text-slate-600">{description}</p>
-      </div>
+    <div className="space-y-7">
+      <PageTitle title={title} note={description} />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="grid gap-4 sm:max-w-4xl sm:grid-cols-3">
+        <Label text="Search">
+          <input
+            type="search"
+            className={control}
+            placeholder="Name or email"
+            value={q}
+            onChange={(e) => {
+              setPage(1);
+              setQ(e.target.value);
+            }}
+          />
+        </Label>
         {!fixedRoles ? (
-          <label className="flex flex-1 flex-col gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-400 sm:flex-none">
-            Role
-            <select
-              className="block rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-900"
-              value={role}
-              onChange={(e) => {
-                setPage(1);
-                setRole(e.target.value);
-              }}
-            >
-              <option value="">All Roles</option>
-              {USER_ROLES.map((r: (typeof USER_ROLES)[number]) => (
-                <option key={r} value={r}>
-                  {r.replace(/_/g, " ")}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        <label className="flex flex-1 flex-col gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-400 sm:flex-none">
-          Status
+          <Label text="Role">
           <select
-            className="block rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-900"
+            className={control}
+            value={role}
+            onChange={(e) => {
+              setPage(1);
+              setRole(e.target.value);
+            }}
+          >
+            <option value="">All</option>
+            {USER_ROLES.map((s) => (
+              <option key={s} value={s}>
+                {roleName(s)}
+              </option>
+            ))}
+          </select>
+          </Label>
+        ) : null}
+        <Label text="Account">
+          <select
+            className={control}
             value={status}
             onChange={(e) => {
               setPage(1);
               setStatus(e.target.value);
             }}
           >
-            <option value="">All Statuses</option>
+            <option value="">All</option>
             {USER_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s.replace(/_/g, " ")}
+                {words(s)}
               </option>
             ))}
           </select>
-        </label>
-        <label className="flex w-full flex-col gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-400 sm:w-auto">
-          Search
-          <input
-            className="block w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-900 sm:w-48"
-            placeholder="Email or name"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && load()}
-          />
-        </label>
-        <button
-          type="button"
-          className="flex-1 rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white shadow-sm transition-all hover:bg-slate-800 active:scale-95 sm:flex-none sm:py-1.5"
-          onClick={() => {
-            setPage(1);
-            void load(1);
-          }}
-        >
-          Apply
-        </button>
+        </Label>
       </div>
 
-      {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-          <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
-            <tr>
-              <th className="px-4 py-3">User</th>
-              <th className="px-4 py-3">Role</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Officer</th>
-              <th className="px-4 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loading ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                  Loading…
-                </td>
-              </tr>
-            ) : rows.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                  No users found.
-                </td>
-              </tr>
-            ) : (
-              rows.map((u) => (
-                <tr key={u.id} className="hover:bg-slate-50/80">
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-slate-900">{u.name}</p>
-                    <p className="text-xs text-slate-500">{u.email}</p>
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">{u.role.replace(/_/g, " ")}</td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">
-                      {u.status.replace(/_/g, " ")}
-                    </span>
-                  </td>
-                  <td className="max-w-[200px] px-4 py-3 text-xs text-slate-600">
-                    {u.officerBadge ? (
-                      <>
-                        <span className="font-mono">{u.officerBadge}</span>
-                        {u.officerDepartment ? ` · ${u.officerDepartment}` : ""}
-                      </>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="flex flex-wrap justify-end gap-1">
-                      {u.role !== "SYSTEM_ADMIN" && u.id !== me?.id ? (
-                        <>
-                          {u.status !== "SUSPENDED" ? (
-                            <button
-                              type="button"
-                              disabled={actionId === u.id}
-                              className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
-                              onClick={() => patchStatus(u.id, "SUSPENDED")}
-                            >
-                              Suspend
-                            </button>
-                          ) : null}
-                          {u.status !== "ACTIVE" ? (
-                            <button
-                              type="button"
-                              disabled={actionId === u.id}
-                              className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-900 hover:bg-emerald-100 disabled:opacity-50"
-                              onClick={() => patchStatus(u.id, "ACTIVE")}
-                            >
-                              Activate
-                            </button>
-                          ) : null}
-                          {u.status !== "DEACTIVATED" ? (
-                            <button
-                              type="button"
-                              disabled={actionId === u.id}
-                              className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50"
-                              onClick={() => patchStatus(u.id, "DEACTIVATED")}
-                            >
-                              Deactivate
-                            </button>
-                          ) : null}
-                        </>
-                      ) : (
-                        <span className="text-xs text-slate-400">Protected</span>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <DataTable head={["Name", "Role", "Account", "Badge", "Change account"]} loading={loading} count={rows.length} empty="Nobody matches.">
+        {rows.map((u) => (
+          <tr key={u.id}>
+            <td>
+              <p className="font-bold">{u.name}</p>
+              <p className="text-muted">{u.email}</p>
+            </td>
+            <td>{roleName(u.role)}</td>
+            <td className={u.status === "SUSPENDED" ? "font-bold text-danger" : ""}>{words(u.status)}</td>
+            <td>
+              {u.officerBadge ? (
+                <>
+                  {u.officerBadge}
+                  {u.officerDepartment ? <p className="text-sm text-muted">{u.officerDepartment}</p> : null}
+                </>
+              ) : (
+                "None"
+              )}
+            </td>
+            <td>
+              {u.role !== "SYSTEM_ADMIN" && u.id !== me?.id ? (
+                <div className="flex gap-1">
+                  {u.status !== "ACTIVE" ? (
+                    <Btn disabled={actionId === u.id} onClick={() => patchStatus(u.id, "ACTIVE")}>
+                      Activate
+                    </Btn>
+                  ) : null}
+                  {u.status !== "SUSPENDED" ? (
+                    <Btn tone="danger" disabled={actionId === u.id} onClick={() => patchStatus(u.id, "SUSPENDED")}>
+                      Suspend
+                    </Btn>
+                  ) : null}
+                  {u.status !== "DEACTIVATED" ? (
+                    <Btn tone="quiet" disabled={actionId === u.id} onClick={() => patchStatus(u.id, "DEACTIVATED")}>
+                      Deactivate
+                    </Btn>
+                  ) : null}
+                </div>
+              ) : (
+                <span className="text-muted">Cannot be changed here</span>
+              )}
+            </td>
+          </tr>
+        ))}
+      </DataTable>
 
-      <div className="flex items-center justify-between text-sm text-slate-600">
-        <span>
-          Page {page} of {totalPages} ({total} total)
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-            disabled={page >= totalPages || loading}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <Pager page={page} totalPages={totalPages} total={total} loading={loading} onPage={setPage} />
     </div>
   );
 }

@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
       id: true,
       caseId: true,
       crimeCategory: true,
+      otherCrimeType: true,
       title: true,
       status: true,
       description: true,

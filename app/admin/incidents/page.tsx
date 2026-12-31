@@ -1,11 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { control, DataTable, ErrorNote, Label, Pager, PageTitle, textLink } from "../_components/ui";
+import { reportStatus, when, words } from "../_lib/format";
 import { useAdminSession } from "../_lib/admin-session";
+import { CRIME_CATEGORIES } from "@/src/lib/reports/crime-types";
 
 type IncidentRow = {
   id: string;
   crimeCategory: string;
+  otherCrimeType: string | null;
   title: string | null;
   status: string;
   visibility: string;
@@ -34,20 +39,6 @@ const STATUSES = [
   "RESOLVED",
   "REJECTED",
   "ARCHIVED",
-] as const;
-
-const CATEGORIES = [
-  "ROBBERY",
-  "ASSAULT",
-  "KIDNAPPING",
-  "DOMESTIC_VIOLENCE",
-  "FRAUD",
-  "MISSING_PERSON",
-  "SUSPICIOUS_ACTIVITY",
-  "VANDALISM",
-  "DRUG_ACTIVITY",
-  "TRAFFIC_CRIME",
-  "OTHER",
 ] as const;
 
 export default function AdminIncidentsPage() {
@@ -100,17 +91,13 @@ export default function AdminIncidentsPage() {
   }, [load]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Incidents</h1>
-        <p className="mt-1 text-sm text-slate-600">All incident reports in the system.</p>
-      </div>
+    <div className="space-y-7">
+      <PageTitle title="Incidents" note="Every report sent through the app." />
 
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="text-sm font-medium text-slate-700">
-          Status
+      <div className="grid gap-4 sm:max-w-2xl sm:grid-cols-2">
+        <Label text="Stage">
           <select
-            className="ml-2 block rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            className={control}
             value={status}
             onChange={(e) => {
               setPage(1);
@@ -120,15 +107,14 @@ export default function AdminIncidentsPage() {
             <option value="">All</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s.replace(/_/g, " ")}
+                {reportStatus(s)}
               </option>
             ))}
           </select>
-        </label>
-        <label className="text-sm font-medium text-slate-700">
-          Category
+        </Label>
+        <Label text="Crime type">
           <select
-            className="ml-2 block rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            className={control}
             value={crimeCategory}
             onChange={(e) => {
               setPage(1);
@@ -136,98 +122,43 @@ export default function AdminIncidentsPage() {
             }}
           >
             <option value="">All</option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c.replace(/_/g, " ")}
+            {CRIME_CATEGORIES.map((s) => (
+              <option key={s} value={s}>
+                {words(s)}
               </option>
             ))}
           </select>
-        </label>
-        <button
-          type="button"
-          className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white"
-          onClick={() => {
-            setPage(1);
-            void load(1);
-          }}
-        >
-          Apply
-        </button>
+        </Label>
       </div>
 
-      {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-          <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
-            <tr>
-              <th className="px-4 py-3">Report</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Location</th>
-              <th className="px-4 py-3">Reporter</th>
-              <th className="px-4 py-3">Case</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loading ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                  Loading…
-                </td>
-              </tr>
-            ) : rows.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                  No incidents.
-                </td>
-              </tr>
-            ) : (
-              rows.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50/80">
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-slate-900">{r.title?.trim() || r.crimeCategory.replace(/_/g, " ")}</p>
-                    <p className="text-xs text-slate-500">{new Date(r.createdAt).toLocaleString()}</p>
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">{r.status.replace(/_/g, " ")}</td>
-                  <td className="max-w-[220px] px-4 py-3 text-xs text-slate-600">
-                    {r.locationLabel || r.locationAddress || `${r.latitude.toFixed(4)}, ${r.longitude.toFixed(4)}`}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">
-                    {r.isAnonymous || !r.reporter ? "Anonymous" : r.reporter.email}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate-700">{r.caseId ? "Linked" : "—"}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <DataTable head={["Report", "Stage", "Place", "Sent by", "Case"]} loading={loading} count={rows.length} empty="No incidents match.">
+        {rows.map((r) => (
+          <tr key={r.id}>
+            <td>
+              <p className="font-bold">{r.title?.trim() || r.otherCrimeType || words(r.crimeCategory)}</p>
+              <p className="text-sm text-muted">{when(r.createdAt)}</p>
+            </td>
+            <td>{reportStatus(r.status)}</td>
+            <td className="max-w-64">
+              {r.locationLabel || r.locationAddress || `${r.latitude.toFixed(4)}, ${r.longitude.toFixed(4)}`}
+            </td>
+            <td>{r.isAnonymous || !r.reporter ? "Name left out" : r.reporter.email}</td>
+            <td>
+              {r.caseId ? (
+                <Link href={`/admin/cases/${r.caseId}`} className={textLink}>
+                  Open case
+                </Link>
+              ) : (
+                "None"
+              )}
+            </td>
+          </tr>
+        ))}
+      </DataTable>
 
-      <div className="flex items-center justify-between text-sm text-slate-600">
-        <span>
-          Page {page} of {totalPages} ({total} total)
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-            disabled={page >= totalPages || loading}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <Pager page={page} totalPages={totalPages} total={total} loading={loading} onPage={setPage} />
     </div>
   );
 }

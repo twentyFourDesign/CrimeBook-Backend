@@ -36,6 +36,7 @@ export async function GET(request: NextRequest) {
         select: {
           id: true,
           crimeCategory: true,
+          otherCrimeType: true,
           title: true,
           locationAddress: true,
           locationLabel: true,
@@ -58,6 +59,7 @@ export async function GET(request: NextRequest) {
       report: {
         id: c.report.id,
         crimeCategory: c.report.crimeCategory,
+        otherCrimeType: c.report.otherCrimeType,
         title: c.report.title,
         locationAddress: c.report.locationAddress,
         locationLabel: c.report.locationLabel,

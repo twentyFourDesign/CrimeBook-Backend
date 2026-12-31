@@ -2,8 +2,11 @@
 
 import { useState } from "react";
 import type { ReactNode } from "react";
+import Image from "next/image";
 import { AdminSidebar } from "./AdminSidebar";
 import { useAdminSession, type AdminAppUser } from "../_lib/admin-session";
+import { AdminIcon } from "./AdminIcon";
+import { Btn, control, ErrorNote, Label } from "./ui";
 
 type ApiOk<T> = { success: true; message: string; data: T };
 type ApiErr = { success: false; message: string };
@@ -21,7 +24,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const login = async () => {
-    // ... code ...
     setError(null);
     setLoading(true);
     try {
@@ -39,14 +41,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
       }
       const data = payload.data;
       if ("requiresOtp" in data && data.requiresOtp) {
-        throw new Error("This account requires OTP. Use a SYSTEM_ADMIN account with password-only login.");
+        throw new Error("This account signs in with an emailed code, so it cannot be used here. Use an administrator account.");
       }
       if (!("accessToken" in data)) {
         throw new Error("Unexpected login response");
       }
       setSession(data.accessToken, data.user);
       if (data.user.role !== "SYSTEM_ADMIN") {
-        setError("Signed in, but this user is not SYSTEM_ADMIN. Admin APIs will return 403.");
+        setError("You are signed in, but this account is not an administrator, so nothing here will load.");
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Login failed");
@@ -56,111 +58,74 @@ export function AdminShell({ children }: { children: ReactNode }) {
   };
 
   if (!hydrated) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
-        Loading…
-      </div>
-    );
+    return <div className="flex min-h-screen items-center justify-center text-base text-muted">Loading…</div>;
   }
 
   if (!accessToken) {
     return (
-      <div className="min-h-screen bg-slate-50">
-        <div className="mx-auto max-w-md px-4 py-16">
-          <h1 className="text-2xl font-semibold text-slate-900">Admin sign in</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Sign in with a <code className="rounded bg-white px-1 py-0.5 text-slate-800 shadow-sm">SYSTEM_ADMIN</code>{" "}
-            account.
-          </p>
-          <div className="mt-8 space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <label className="block text-sm font-medium text-slate-700">
-              Email
-              <input
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-              />
-            </label>
-            <label className="block text-sm font-medium text-slate-700">
-              Password
-              <input
-                type="password"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-              />
-            </label>
-            <button
-              type="button"
-              className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
-              disabled={loading}
-              onClick={login}
-            >
-              {loading ? "Signing in…" : "Sign in"}
-            </button>
-            {error ? (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
-            ) : null}
-          </div>
+      <div className="flex min-h-screen flex-col lg:flex-row">
+        <div className="flex items-end bg-ink p-6 lg:w-2/5 lg:p-12">
+          <Image src="/lockup.png" alt="CrimeBook" width={180} height={179} className="w-24 brightness-0 invert lg:w-44" priority />
         </div>
+        <form
+          className="flex w-full max-w-md flex-col gap-5 px-6 py-10 lg:justify-center lg:px-12"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void login();
+          }}
+        >
+          <div>
+            <h1 className="font-heading text-4xl">Sign in</h1>
+            <p className="mt-1 text-base text-muted">For CrimeBook administrators.</p>
+          </div>
+          <Label text="Email">
+            <input type="email" className={control} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          </Label>
+          <Label text="Password">
+            <input
+              type="password"
+              className={control}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+            />
+          </Label>
+          <Btn type="submit" className="min-h-14 justify-between! text-lg" disabled={loading}>
+            {loading ? "Signing in…" : "Sign in"}
+            <span aria-hidden="true">→</span>
+          </Btn>
+          <ErrorNote>{error}</ErrorNote>
+        </form>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
-      {/* Sidebar with mobile state */}
-      <AdminSidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+    <div className="flex min-h-screen bg-white">
+      <AdminSidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} email={me?.email} onLogout={logout} />
 
-      {/* Mobile backdrop */}
       {isSidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm lg:hidden"
-          onClick={() => setIsSidebarOpen(false)}
-        />
+        <div className="fixed inset-0 z-40 bg-[#04182f]/60 lg:hidden" onClick={() => setIsSidebarOpen(false)} />
       )}
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:px-6 lg:py-4">
-          <div className="flex items-center gap-3">
-            {/* Hamburger menu */}
-            <button
-              type="button"
-              className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden"
-              onClick={() => setIsSidebarOpen(true)}
-            >
-              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </button>
-            <div className="hidden sm:block">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Environment</p>
-              <p className="text-xs font-semibold text-slate-900">Admin Console</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <div className="text-right">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Session</p>
-              <p className="max-w-[120px] truncate text-xs font-semibold text-slate-900 sm:max-w-none">
-                {me?.email}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
-              onClick={logout}
-            >
-              Logout
-            </button>
-          </div>
+        <header className="flex shrink-0 items-center justify-between bg-ink px-4 py-2 text-white lg:hidden">
+          <Image src="/wordmark.png" alt="CrimeBook" width={98} height={42} className="brightness-0 invert" />
+          <button
+            type="button"
+            aria-label="Open menu"
+            className="flex h-11 w-11 items-center justify-center"
+            onClick={() => setIsSidebarOpen(true)}
+          >
+            <AdminIcon name="menu" className="h-7 w-7" />
+          </button>
         </header>
 
-        <main className="min-w-0 flex-1 overflow-auto p-4 lg:p-6">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-6 lg:px-10 lg:py-9">
+          <ErrorNote>{error}</ErrorNote>
+          {children}
+        </main>
       </div>
     </div>
   );
 }
-

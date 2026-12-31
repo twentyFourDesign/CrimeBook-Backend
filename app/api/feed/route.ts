@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
     select: {
       id: true,
       crimeCategory: true,
+      otherCrimeType: true,
       title: true,
       status: true,
       description: true,

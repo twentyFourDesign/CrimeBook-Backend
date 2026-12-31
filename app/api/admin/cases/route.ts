@@ -54,6 +54,7 @@ export async function GET(request: NextRequest) {
           select: {
             id: true,
             crimeCategory: true,
+            otherCrimeType: true,
             title: true,
             description: true,
             status: true,
@@ -85,6 +86,7 @@ export async function GET(request: NextRequest) {
       reportId: c.report.id,
       report: {
         crimeCategory: c.report.crimeCategory,
+        otherCrimeType: c.report.otherCrimeType,
         title: c.report.title,
         descriptionPreview: c.report.description.slice(0, 160),
         status: c.report.status,

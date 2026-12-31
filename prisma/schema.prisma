@@ -54,6 +54,16 @@ enum CrimeCategory {
   DRUG_ACTIVITY
   TRAFFIC_CRIME
   OTHER
+  HOMICIDE
+  BURGLARY
+  THEFT
+  VEHICLE_CRIME
+  ARSON
+  CYBERCRIME
+  HARASSMENT
+  STALKING
+  DISTURBANCE
+  WEAPON_VIOLATION
 }
 
 enum ReportStatus {
@@ -429,6 +439,7 @@ model IncidentReport {
   reporterId       String?          @map("reporter_id") @db.Uuid   // null if truly anonymous
   caseId           String?          @unique @map("case_id")        // assigned when police pick it up
   crimeCategory    CrimeCategory    @map("crime_category")
+  otherCrimeType   String?          @map("other_crime_type")       // the reporter's own words, when the category is OTHER
   title            String?
   description      String
   status           ReportStatus     @default(SUBMITTED)
