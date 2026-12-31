@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAdminSession } from "../_lib/admin-session";
+import { Btn, ErrorNote, Facts, Figures, PageTitle, Section } from "../_components/ui";
+import { reportStatus, roleName, words } from "../_lib/format";
 import { AreaChart } from "./_components/AreaChart";
-import { HorizontalBarChart } from "./_components/BarChart";
-import { DonutChart } from "./_components/DonutChart";
+import { BarChart } from "./_components/BarChart";
 import { HeatGrid } from "./_components/HeatGrid";
-import { FilterBar, CATEGORY_COLORS, STATUS_COLORS, type Filters } from "./_components/FilterBar";
-import { AdminIcon } from "../_components/AdminIcon";
+import { FilterBar, type Filters } from "./_components/FilterBar";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -60,10 +60,6 @@ type ApiErr = { success: false; message: string };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function fmt(s: string) {
-  return s.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
 function getTimeRangeCutoff(range: Filters["timeRange"]): Date | null {
   if (range === "all") return null;
   const now = new Date();
@@ -85,7 +81,7 @@ function bucketByDay(items: IncidentPt[], range: Filters["timeRange"]): { label:
       map[key] = (map[key] ?? 0) + 1;
     }
     return Object.entries(map).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => ({
-      label: k,
+      label: new Date(`${k}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }),
       value: v,
     }));
   }
@@ -102,81 +98,20 @@ function bucketByDay(items: IncidentPt[], range: Filters["timeRange"]): { label:
     const key = new Date(item.createdAt).toISOString().slice(0, 10);
     if (key in buckets) buckets[key]++;
   }
-  const step = days > 30 ? 7 : 1;
-  return Object.entries(buckets)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([k, v]) => ({ label: k.slice(5), value: v }))
-    .filter((_, i) => i % step === 0);
-}
+  const short = (key: string) =>
+    new Date(`${key}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const daily = Object.entries(buckets).sort(([a], [b]) => a.localeCompare(b));
+  if (days <= 30) return daily.map(([k, v]) => ({ label: short(k), value: v }));
 
-function StatCard({
-  title,
-  value,
-  subtitle,
-  accent,
-  delta,
-}: {
-  title: string;
-  value: number | string;
-  subtitle?: string;
-  accent: string;
-  delta?: { label: string; positive: boolean } | null;
-}) {
-  return (
-    <div
-      className="relative overflow-hidden rounded-2xl border border-white/60 bg-white/80 backdrop-blur-sm p-6 shadow-md ring-1 ring-slate-200/60 transition-all hover:shadow-lg hover:-translate-y-0.5"
-    >
-      <div
-        className="absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10"
-        style={{ background: accent }}
-      />
-      <p className="text-xs font-bold uppercase tracking-widest text-slate-400">{title}</p>
-      <p
-        className="mt-2 text-4xl font-extrabold tabular-nums tracking-tight"
-        style={{ color: accent }}
-      >
-        {typeof value === "number" ? value.toLocaleString() : value}
-      </p>
-      {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
-      {delta && (
-        <span
-          className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-            delta.positive ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
-          }`}
-        >
-          {delta.positive ? "↑" : "↓"} {delta.label}
-        </span>
-      )}
-    </div>
-  );
+  // Longer periods add up whole weeks, counted back from today so the last one is complete.
+  const weeks: { label: string; value: number }[] = [];
+  for (let end = daily.length; end > 0; end -= 7) {
+    const week = daily.slice(Math.max(0, end - 7), end);
+    if (week.length < 4) break; // a day or two left over would look like a sudden drop
+    weeks.unshift({ label: short(week[0][0]), value: week.reduce((n, [, v]) => n + v, 0) });
+  }
+  return weeks;
 }
-
-function ChartCard({
-  title,
-  subtitle,
-  children,
-  action,
-}: {
-  title: string;
-  subtitle?: string;
-  children: React.ReactNode;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white/80 backdrop-blur-sm p-6 shadow-sm ring-1 ring-slate-200/40">
-      <div className="mb-5 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-bold text-slate-900">{title}</h2>
-          {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
-        </div>
-        {action}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AnalyticsPage() {
   const { accessToken, authHeaders } = useAdminSession();
@@ -236,7 +171,7 @@ export default function AnalyticsPage() {
       if (!res.ok || !json.success) throw new Error(json.message ?? "Failed");
       await load();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed");
+      setError(e instanceof Error ? e.message : "Failed");
     } finally {
       setComputing(false);
     }
@@ -261,8 +196,7 @@ export default function AnalyticsPage() {
     for (const inc of filtered) map[inc.crimeCategory] = (map[inc.crimeCategory] ?? 0) + 1;
     return Object.entries(map).map(([label, value]) => ({
       label,
-      value,
-      color: CATEGORY_COLORS[label] ?? "#94a3b8",
+      value
     }));
   }, [filtered]);
 
@@ -271,29 +205,24 @@ export default function AnalyticsPage() {
     for (const inc of filtered) map[inc.status] = (map[inc.status] ?? 0) + 1;
     return Object.entries(map).map(([label, value]) => ({
       label,
-      value,
-      color: STATUS_COLORS[label] ?? "#94a3b8",
+      value
     }));
   }, [filtered]);
 
   const credBuckets = useMemo(() => {
     const buckets = [
-      { label: "0-20", min: 0, max: 20, value: 0 },
-      { label: "21-40", min: 21, max: 40, value: 0 },
-      { label: "41-60", min: 41, max: 60, value: 0 },
-      { label: "61-80", min: 61, max: 80, value: 0 },
-      { label: "81-100", min: 81, max: 100, value: 0 },
+      { label: "0 to 20", min: 0, max: 20, value: 0 },
+      { label: "21 to 40", min: 21, max: 40, value: 0 },
+      { label: "41 to 60", min: 41, max: 60, value: 0 },
+      { label: "61 to 80", min: 61, max: 80, value: 0 },
+      { label: "81 to 100", min: 81, max: 100, value: 0 },
     ];
     for (const inc of filtered) {
       const score = inc.credibilityScore ?? 50;
       const b = buckets.find((b) => score >= b.min && score <= b.max);
       if (b) b.value++;
     }
-    return buckets.map((b, i) => ({
-      label: b.label,
-      value: b.value,
-      color: ["#ef4444", "#f97316", "#f59e0b", "#84cc16", "#22c55e"][i],
-    }));
+    return buckets.map((b) => ({ label: b.label, value: b.value }));
   }, [filtered]);
 
   const resolvedCount = useMemo(
@@ -304,294 +233,87 @@ export default function AnalyticsPage() {
   const anonymousCount = useMemo(() => filtered.filter((i) => i.isAnonymous).length, [filtered]);
   const anonPct = filtered.length > 0 ? Math.round((anonymousCount / filtered.length) * 100) : 0;
 
-  // ─── Render ───────────────────────────────────────────────────────────────
-  const labelEvery =
-    timeSeries.length > 60 ? 12 :
-    timeSeries.length > 30 ? 6 :
-    timeSeries.length > 14 ? 3 : 1;
-
   return (
-    <div
-      className="space-y-8 min-h-screen"
-      style={{
-        background: "linear-gradient(135deg, #f8fafc 0%, #eef2ff 50%, #faf5ff 100%)",
-        margin: "-24px",
-        padding: "24px",
-      }}
-    >
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand shadow-md">
-              <AdminIcon name="chart" className="h-5 w-5 text-white" />
-            </div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-              Analytics
-            </h1>
-          </div>
-          <p className="mt-1 text-sm text-slate-500">
-            Platform-wide intelligence · {incidents.length.toLocaleString()} incidents
-          </p>
-        </div>
-        <button
-          onClick={computeAnalytics}
-          disabled={computing}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-brand-dark disabled:opacity-60 sm:w-auto"
-        >
-          <AdminIcon name="refresh" className={`h-4 w-4 ${computing ? "animate-spin" : ""}`} />
-          {computing ? "Computing…" : "Refresh Intelligence"}
-        </button>
-      </div>
-
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
-        </div>
-      )}
+    <div className="space-y-9">
+      <PageTitle
+        title="Trends"
+        action={
+          <Btn tone="quiet" onClick={computeAnalytics} disabled={computing}>
+            {computing ? "Working it out…" : "Update hotspots and patterns"}
+          </Btn>
+        }
+      />
+      <ErrorNote>{error}</ErrorNote>
 
       {loading ? (
-        <div className="flex h-64 items-center justify-center">
-          <div className="flex flex-col items-center gap-3">
-            <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-100 border-t-brand" />
-            <p className="text-sm text-slate-500">Loading analytics…</p>
-          </div>
-        </div>
+        <p className="text-base text-muted">Loading…</p>
       ) : (
         <>
-          {/* KPI strip */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard
-              title="Total Users"
-              value={stats?.users.total ?? 0}
-              subtitle="Registered accounts"
-              accent="#6366f1"
-            />
-            <StatCard
-              title="Incidents"
-              value={filtered.length}
-              subtitle={filters.timeRange !== "all" ? `In last ${filters.timeRange}` : "All time"}
-              accent="#f97316"
-            />
-            <StatCard
-              title="Resolution Rate"
-              value={`${resolutionRate}%`}
-              subtitle={`${resolvedCount} of ${filtered.length} resolved`}
-              accent="#22c55e"
-            />
-            <StatCard
-              title="Cases"
-              value={stats?.cases.total ?? 0}
-              subtitle="Active case files"
-              accent="#8b5cf6"
-            />
-          </div>
-
-          {/* Quick metrics row */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white/70 px-5 py-3 shadow-sm backdrop-blur-sm">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Anonymous</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">{anonPct}%</p>
-              <p className="text-xs text-slate-500">{anonymousCount} reports</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white/70 px-5 py-3 shadow-sm backdrop-blur-sm">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Pending Verif.</p>
-              <p className="mt-1 text-2xl font-bold text-amber-600">
-                {(stats?.verifications.pendingCommunity ?? 0) + (stats?.verifications.pendingPolice ?? 0)}
-              </p>
-              <p className="text-xs text-slate-500">
-                {stats?.verifications.pendingCommunity ?? 0} community · {stats?.verifications.pendingPolice ?? 0} police
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white/70 px-5 py-3 shadow-sm backdrop-blur-sm">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">High Risk Zones</p>
-              <p className="mt-1 text-2xl font-bold text-red-600">
-                {analytics?.hotspots.filter((h) => h.riskScore > 70).length ?? 0}
-              </p>
-              <p className="text-xs text-slate-500">
-                of {analytics?.hotspots.length ?? 0} total hotspots
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white/70 px-5 py-3 shadow-sm backdrop-blur-sm">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Avg. Credibility</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">
-                {filtered.length > 0
-                  ? Math.round(filtered.reduce((s, i) => s + (i.credibilityScore ?? 50), 0) / filtered.length)
-                  : "—"}
-                {filtered.length > 0 && <span className="text-sm font-normal text-slate-400">/100</span>}
-              </p>
-              <p className="text-xs text-slate-500">across filtered reports</p>
-            </div>
-          </div>
-
-          {/* Filter bar */}
           <FilterBar filters={filters} onChange={setFilters} />
 
-          {/* Operational metrics from AI computation */}
-          {analytics?.metrics && analytics.metrics.length > 0 && (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {analytics.metrics.map((m) => (
-                <div
-                  key={m.id}
-                  className="rounded-xl border border-indigo-100 bg-gradient-to-br from-indigo-50/60 to-purple-50/40 p-4 shadow-sm"
-                >
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-500">AI Metric</p>
-                  <p className="mt-1.5 text-2xl font-extrabold text-indigo-900 tabular-nums">
-                    {m.metricValue.toFixed(m.metricValue < 1 ? 2 : 1)}
-                    {m.metricName.includes("hours") && <span className="text-sm font-normal text-indigo-500"> hrs</span>}
-                  </p>
-                  <p className="mt-0.5 text-xs font-medium capitalize text-indigo-700/70">
-                    {fmt(m.metricName)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+          <Figures
+            items={[
+              { label: "Incidents", value: filtered.length },
+              { label: "Resolved", value: `${resolutionRate}%`, note: `${resolvedCount} of ${filtered.length}` },
+              { label: "Sent without a name", value: `${anonPct}%`, note: `${anonymousCount} of ${filtered.length}` },
+              { label: "Hotspots scoring over 70", value: analytics?.hotspots.filter((h) => h.riskScore > 70).length ?? 0 },
+            ]}
+          />
 
-          {/* Main charts grid */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            {/* Area chart – incidents over time */}
-            <ChartCard
-              title="Incidents Over Time"
-              subtitle={`Daily volume · ${timeSeries.length} points`}
-            >
-              <AreaChart
-                data={timeSeries}
-                color="#6366f1"
-                height={220}
-                labelEvery={labelEvery}
-              />
-            </ChartCard>
-
-            {/* Category breakdown */}
-            <ChartCard
-              title="Incidents by Category"
-              subtitle="Filtered selection"
-            >
-              <div className="overflow-x-auto">
-                <HorizontalBarChart items={byCategory} />
-              </div>
-            </ChartCard>
-
-            {/* Incident status donut */}
-            <ChartCard
-              title="Incident Status Distribution"
-              subtitle="Current status breakdown"
-            >
-              <div className="overflow-x-auto">
-                <DonutChart
-                  slices={byStatus}
-                  centerLabel="filtered"
-                  centerValue={filtered.length}
-                  size={200}
-                />
-              </div>
-            </ChartCard>
-
-            {/* Case status donut */}
-            <ChartCard
-              title="Case Status Breakdown"
-              subtitle="All case files"
-            >
-              <div className="overflow-x-auto">
-                <DonutChart
-                  slices={Object.entries(stats?.cases.byStatus ?? {}).map(([label, value]) => ({
-                    label,
-                    value: value as number,
-                    color:
-                      label === "CLOSED" ? "#22c55e" :
-                      label === "OPEN" ? "#6366f1" :
-                      label === "INVESTIGATING" ? "#f59e0b" :
-                      label === "SUSPECT_ARRESTED" ? "#ef4444" :
-                      label === "COLD_CASE" ? "#94a3b8" :
-                      "#3b82f6",
-                  }))}
-                  centerLabel="cases"
-                  centerValue={stats?.cases.total ?? 0}
-                  size={200}
-                />
-              </div>
-            </ChartCard>
-          </div>
-
-          {/* Second row */}
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {/* Users by role */}
-            <ChartCard title="Users by Role" subtitle="All users">
-              <div className="overflow-x-auto">
-                <HorizontalBarChart
-                  items={Object.entries(stats?.users.byRole ?? {}).map(([label, value]) => ({
-                    label,
-                    value: value as number,
-                    color:
-                      label === "SYSTEM_ADMIN" ? "#ef4444" :
-                      label === "POLICE_COMMAND" ? "#8b5cf6" :
-                      label === "POLICE_OFFICER" ? "#3b82f6" :
-                      label === "VERIFIED_COMMUNITY_MEMBER" ? "#22c55e" :
-                      label === "ENTERPRISE_SECURITY" ? "#f59e0b" :
-                      "#94a3b8",
-                  }))}
-                />
-              </div>
-            </ChartCard>
-
-            {/* Credibility distribution */}
-            <ChartCard title="Credibility Score Distribution" subtitle="AI assessment">
-              <div className="overflow-x-auto">
-                <HorizontalBarChart items={credBuckets} />
-              </div>
-            </ChartCard>
-
-            {/* Hotspot risk ranking */}
-            <ChartCard
-              title="Top Hotspot Zones"
-              subtitle="Risk-ranked crime zones"
-            >
-              {analytics?.hotspots && analytics.hotspots.length > 0 ? (
-                <div className="space-y-2.5">
-                  {analytics.hotspots.slice(0, 6).map((h, i) => {
-                    const riskColor =
-                      h.riskScore > 70 ? "#ef4444" :
-                      h.riskScore > 40 ? "#f97316" :
-                      "#3b82f6";
-                    return (
-                      <div key={h.id} className="flex items-center gap-3">
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-500">
-                          {i + 1}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-semibold capitalize text-slate-700">
-                            {h.crimeCategory?.toLowerCase().replace(/_/g, " ") ?? "Mixed crimes"}
-                          </p>
-                          <p className="text-[10px] text-slate-400">{h.incidentCount} incidents</p>
-                        </div>
-                        <div
-                          className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-                          style={{ backgroundColor: riskColor + "18", color: riskColor }}
-                        >
-                          {Math.round(h.riskScore)}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="py-4 text-center text-sm text-slate-400">
-                  No hotspot data available.
-                </p>
-              )}
-            </ChartCard>
-          </div>
-
-          {/* Temporal heatmap – full width */}
-          <ChartCard
-            title="Crime Temporal Heatmap"
-            subtitle="Weekly pattern intensity by hour"
+          <Section
+            title="Incidents over time"
+            note={
+              filters.timeRange === "all" ? "Each point is a month." : filters.timeRange === "7d" || filters.timeRange === "30d" ? "Each point is a day." : "Each point is a week."
+            }
           >
-            <div className="mt-2">
-              <HeatGrid patterns={analytics?.patterns ?? []} />
-            </div>
-          </ChartCard>
+            <AreaChart data={timeSeries} unit="Incidents" />
+          </Section>
+
+          <div className="grid gap-x-10 gap-y-9 xl:grid-cols-2">
+            <Section title="Crime types">
+              <BarChart items={byCategory} />
+            </Section>
+            <Section title="Stages">
+              <BarChart items={byStatus.map((s) => ({ ...s, label: reportStatus(s.label) }))} />
+            </Section>
+            <Section title="How likely reports are genuine" note="The automatic score out of 100, by number of incidents.">
+              <BarChart items={credBuckets} sort={false} />
+            </Section>
+            <Section title="Hotspots" note="Areas with the highest risk score, out of 100. Not changed by the filters.">
+              {analytics?.hotspots.length ? (
+                <Facts
+                  items={analytics.hotspots.slice(0, 6).map((h, i) => [
+                    `${i + 1}. ${words(h.crimeCategory) || "Mixed crimes"}`,
+                    `${Math.round(h.riskScore)}, from ${h.incidentCount} incidents`,
+                  ])}
+                />
+              ) : (
+                <p className="text-base text-muted">No hotspots yet.</p>
+              )}
+            </Section>
+          </div>
+
+          <Section title="Busiest hours" note="Darker squares have more incidents. Not changed by the filters.">
+            <HeatGrid patterns={analytics?.patterns ?? []} />
+          </Section>
+
+          <div className="grid gap-x-10 gap-y-9 xl:grid-cols-2">
+            <Section title="Cases by stage" note="Every case.">
+              <BarChart items={Object.entries(stats?.cases.byStatus ?? {}).map(([k, v]) => ({ label: words(k), value: v }))} />
+            </Section>
+            <Section title="Users by role" note="Every account.">
+              <BarChart items={Object.entries(stats?.users.byRole ?? {}).map(([k, v]) => ({ label: roleName(k), value: v }))} />
+            </Section>
+          </div>
+
+          {analytics?.metrics.length ? (
+            <Figures
+              items={analytics.metrics.map((m) => ({
+                label: words(m.metricName),
+                value: m.metricValue.toFixed(m.metricValue < 1 ? 2 : 1),
+              }))}
+            />
+          ) : null}
         </>
       )}
     </div>

@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { GoogleMap, useJsApiLoader, Marker, Circle, InfoWindow, HeatmapLayer } from "@react-google-maps/api";
+import { Choice, ErrorNote, textLink } from "../_components/ui";
+import { reportStatus, when, words } from "../_lib/format";
 import { useAdminSession } from "../_lib/admin-session";
 
 type IncidentPt = {
@@ -41,23 +43,55 @@ type AnalyticsPayload = {
 type ApiOk<T> = { success: true; message: string; data: T };
 type ApiErr = { success: false; message: string };
 
-const mapContainerStyle = {
-  width: "100%",
-  height: "min(70vh, 560px)",
-  minHeight: "400px",
-};
+const mapContainerStyle = { width: "100%", height: "max(420px, calc(100vh - 260px))" };
 
-const defaultCenter = { lat: 20, lng: 0 };
+const NIGERIA = { lat: 9.08, lng: 8.68 };
 const LIBRARIES: ("visualization" | "places" | "drawing" | "geometry")[] = ["visualization"];
+
+const VIEWS = [
+  { value: "incidents", label: "Incidents" },
+  { value: "hotspots", label: "Hotspots" },
+  { value: "heatmap", label: "Heat" },
+  { value: "archive", label: "Past incidents" },
+] as const;
+type View = (typeof VIEWS)[number]["value"];
+
+/** The app draws its maps in the same logo blues. */
+const MAP_STYLE: google.maps.MapTypeStyle[] = [
+  { elementType: "geometry", stylers: [{ color: "#D5E5F0" }] },
+  { elementType: "labels.icon", stylers: [{ visibility: "off" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#05346C" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#D5E5F0" }] },
+  { featureType: "poi", stylers: [{ visibility: "off" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#E9F2F8" }] },
+  { featureType: "road.arterial", elementType: "geometry", stylers: [{ color: "#FFFFFF" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#FFFFFF" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#A5D3E6" }] },
+];
+const HEAT = ["rgba(10,141,187,0)", "rgba(10,141,187,0.55)", "rgba(9,84,151,0.8)", "rgba(5,52,108,0.95)"];
+
+/** Higher risk is darker. */
+function riskColour(score: number) {
+  return score > 70 ? "#05346C" : score > 40 ? "#095497" : "#0A8DBB";
+}
+
+function Popup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="min-w-52 p-1 font-sans text-sm text-ink">
+      <h3 className="font-heading text-xl">{title}</h3>
+      {children}
+    </div>
+  );
+}
 
 function MissingKey() {
   return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-6 text-sm text-amber-900">
-      <p className="font-semibold">Google Maps API key missing</p>
-      <p className="mt-2 text-amber-800">
-        Add <code className="rounded bg-white px-1.5 py-0.5">NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> to{" "}
-        <code className="rounded bg-white px-1.5 py-0.5">crime-backend/.env</code>, enable the{" "}
-        <strong>Maps JavaScript API</strong> for your Google Cloud project, then restart the dev server.
+    <div className="border-l-4 border-warn bg-warn-bg px-4 py-4 text-base text-warn">
+      <p className="font-bold">The map needs a Google Maps key</p>
+      <p className="mt-1">
+        Set <code>NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> for this site, with the Maps JavaScript API turned on, then build
+        it again.
       </p>
     </div>
   );
@@ -65,7 +99,7 @@ function MissingKey() {
 
 function IncidentMapInner({ apiKey }: { apiKey: string }) {
   const { accessToken, authHeaders } = useAdminSession();
-  const [viewMode, setViewMode] = useState<"incidents" | "hotspots" | "heatmap" | "archive">("incidents");
+  const [viewMode, setViewMode] = useState<View>("incidents");
   const [points, setPoints] = useState<IncidentPt[]>([]);
   const [hotspots, setHotspots] = useState<Hotspot[]>([]);
   const [archive, setArchive] = useState<ArchiveArea[]>([]);
@@ -130,105 +164,58 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
 
   useEffect(() => {
     const map = mapRef.current;
-    const items = viewMode === "archive" ? archive : viewMode === "incidents" ? points : hotspots;
+    const items = viewMode === "archive" ? archive : viewMode === "hotspots" ? hotspots : points;
     if (!map || items.length === 0) return;
     const bounds = new google.maps.LatLngBounds();
     items.forEach((p) => bounds.extend({ lat: p.latitude, lng: p.longitude }));
     map.fitBounds(bounds);
   }, [points, hotspots, archive, isLoaded, viewMode]);
 
-  if (loadError) {
-    return (
-      <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-        Could not load Google Maps: {loadError.message}
-      </div>
-    );
-  }
+  if (loadError) return <ErrorNote>Google Maps did not load: {loadError.message}</ErrorNote>;
 
-  const center =
-    points.length > 0 ? { lat: points[0].latitude, lng: points[0].longitude } : defaultCenter;
+  const center = points.length > 0 ? { lat: points[0].latitude, lng: points[0].longitude } : NIGERIA;
+  const shown =
+    viewMode === "archive"
+      ? archive.reduce((n, a) => n + a.count, 0)
+      : viewMode === "hotspots"
+        ? hotspots.length
+        : points.length;
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-          <button
-            type="button"
-            className={`px-3 py-1.5 text-sm font-medium transition-colors ${
-              viewMode === "incidents"
-                ? "bg-slate-900 text-white"
-                : "text-slate-600 hover:bg-slate-50"
-            }`}
-            onClick={() => { setViewMode("incidents"); setSelectedArea(null); setSelectedHotspot(null); }}
-          >
-            Incidents
-          </button>
-          <button
-            type="button"
-            className={`px-3 py-1.5 text-sm font-medium transition-colors ${
-              viewMode === "hotspots"
-                ? "bg-slate-900 text-white"
-                : "text-slate-600 hover:bg-slate-50"
-            }`}
-            onClick={() => { setViewMode("hotspots"); setSelectedArea(null); setSelectedPoint(null); }}
-          >
-            Intelligence (Hotspots)
-          </button>
-          <button
-            type="button"
-            className={`px-3 py-1.5 text-sm font-medium transition-colors ${
-              viewMode === "heatmap"
-                ? "bg-slate-900 text-white"
-                : "text-slate-600 hover:bg-slate-50"
-            }`}
-            onClick={() => { setViewMode("heatmap"); setSelectedArea(null); setSelectedPoint(null); setSelectedHotspot(null); }}
-          >
-            Heatmap
-          </button>
-          <button
-            type="button"
-            className={`px-3 py-1.5 text-sm font-medium transition-colors ${
-              viewMode === "archive"
-                ? "bg-slate-900 text-white"
-                : "text-slate-600 hover:bg-slate-50"
-            }`}
-            onClick={() => { setViewMode("archive"); setSelectedPoint(null); setSelectedHotspot(null); }}
-          >
-            Archive
-          </button>
-        </div>
-        <button
-          type="button"
-          className="rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-200"
-          onClick={() => load()}
-        >
-          Refresh data
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <Choice
+          label="What to show"
+          options={VIEWS}
+          value={viewMode}
+          onChange={(v) => {
+            setViewMode(v);
+            setSelectedArea(null);
+            setSelectedPoint(null);
+            setSelectedHotspot(null);
+          }}
+        />
+        <button type="button" className={`min-h-11 text-base ${textLink}`} onClick={() => load()}>
+          Refresh
         </button>
-        {loading ? <span className="text-sm text-slate-500">Loading…</span> : null}
-        <span className="text-sm text-slate-600 capitalize">
-          {viewMode}:{" "}
-          {viewMode === "archive"
-            ? archive.reduce((n, a) => n + a.count, 0)
-            : viewMode === "incidents" ? points.length : hotspots.length}
+        <span className="text-base text-muted">
+          {loading ? "Loading…" : `${shown.toLocaleString()} ${viewMode === "hotspots" ? "hotspots" : viewMode === "archive" ? "records" : "incidents"}`}
         </span>
       </div>
-      {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
 
       {!isLoaded ? (
-        <div className="flex h-[400px] items-center justify-center rounded-xl border border-slate-200 bg-white text-sm text-slate-500">
-          Loading Google Maps…
-        </div>
+        <div className="flex h-[420px] items-center justify-center bg-pale text-base text-muted">Loading the map…</div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="-mx-4 lg:-mx-10">
           <GoogleMap
             mapContainerStyle={mapContainerStyle}
             center={center}
-            zoom={points.length ? 12 : 2}
+            zoom={points.length ? 12 : 6}
             onLoad={onMapLoad}
             options={{
-              mapTypeControl: true,
+              styles: MAP_STYLE,
+              mapTypeControl: false,
               streetViewControl: false,
               fullscreenControl: true,
             }}
@@ -238,6 +225,14 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
                   <Marker
                     key={p.id}
                     position={{ lat: p.latitude, lng: p.longitude }}
+                    icon={{
+                      path: google.maps.SymbolPath.CIRCLE,
+                      scale: 9,
+                      fillColor: "#05346C",
+                      fillOpacity: 1,
+                      strokeColor: "#ffffff",
+                      strokeWeight: 2,
+                    }}
                     onClick={() => setSelectedPoint(p)}
                   />
                 ))
@@ -249,7 +244,7 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
                     radius={h.radiusMeters}
                     onClick={() => setSelectedHotspot(h)}
                     options={{
-                      fillColor: h.riskScore > 70 ? "#ef4444" : h.riskScore > 40 ? "#f97316" : "#3b82f6",
+                      fillColor: riskColour(h.riskScore),
                       fillOpacity: Math.max(0.3, h.riskScore / 100),
                       strokeColor: "#ffffff",
                       strokeOpacity: 0.8,
@@ -261,7 +256,7 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
               ? (
                   <HeatmapLayer
                     data={points.map(p => new google.maps.LatLng(p.latitude, p.longitude))}
-                    options={{ radius: 30, opacity: 0.6 }}
+                    options={{ radius: 30, opacity: 0.8, gradient: HEAT }}
                   />
                 )
               : archive.map((a) => (
@@ -272,7 +267,7 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
                     icon={{
                       path: google.maps.SymbolPath.CIRCLE,
                       scale: a.level === "STATE" ? 16 : 11,
-                      fillColor: "#0F766E",
+                      fillColor: "#095497",
                       fillOpacity: 1,
                       strokeColor: "#ffffff",
                       strokeWeight: 2,
@@ -286,15 +281,12 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
                 position={{ lat: selectedArea.latitude, lng: selectedArea.longitude }}
                 onCloseClick={() => setSelectedArea(null)}
               >
-                <div className="p-2 min-w-[200px]">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    {selectedArea.level === "LGA" ? `${selectedArea.name}, ${selectedArea.state}` : selectedArea.state}
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {selectedArea.count} archive {selectedArea.count === 1 ? "record" : "records"}.
-                    {selectedArea.level === "STATE" ? " Only the state is placed." : ""}
+                <Popup title={selectedArea.level === "LGA" ? `${selectedArea.name}, ${selectedArea.state}` : selectedArea.state}>
+                  <p>
+                    {selectedArea.count} past {selectedArea.count === 1 ? "record" : "records"}.
+                    {selectedArea.level === "STATE" ? " Only the state is known." : ""}
                   </p>
-                </div>
+                </Popup>
               </InfoWindow>
             )}
 
@@ -303,20 +295,11 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
                 position={{ lat: selectedPoint.latitude, lng: selectedPoint.longitude }}
                 onCloseClick={() => setSelectedPoint(null)}
               >
-                <div className="p-2 min-w-[200px]">
-                  <h3 className="text-sm font-bold text-slate-900 capitalize">
-                    {selectedPoint.crimeCategory.replace(/_/g, " ")}
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-600">
-                    <span className="font-semibold">Status:</span> {selectedPoint.status}
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    <span className="font-semibold">Location:</span> {selectedPoint.locationLabel ?? "Unknown"}
-                  </p>
-                  <p className="mt-2 text-[10px] text-slate-400">
-                    {new Date(selectedPoint.createdAt).toLocaleString()}
-                  </p>
-                </div>
+                <Popup title={words(selectedPoint.crimeCategory)}>
+                  <p className="font-bold">{reportStatus(selectedPoint.status)}</p>
+                  <p>{selectedPoint.locationLabel ?? "No address given"}</p>
+                  <p className="text-muted">{when(selectedPoint.createdAt)}</p>
+                </Popup>
               </InfoWindow>
             )}
 
@@ -325,34 +308,22 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
                 position={{ lat: selectedHotspot.latitude, lng: selectedHotspot.longitude }}
                 onCloseClick={() => setSelectedHotspot(null)}
               >
-                <div className="p-2 min-w-[200px]">
-                  <h3 className="text-sm font-bold text-red-700 capitalize">
-                    High Risk: {selectedHotspot.crimeCategory?.replace(/_/g, " ") ?? "Mixed Crimes"}
-                  </h3>
-                  <div className="mt-2 space-y-1">
-                    <p className="text-xs text-slate-700">
-                      <span className="font-semibold">Risk Score:</span> {selectedHotspot.riskScore.toFixed(0)}/100
-                    </p>
-                    <p className="text-xs text-slate-700">
-                      <span className="font-semibold">Density:</span> {selectedHotspot.incidentCount} reports
-                    </p>
-                    <p className="text-xs text-slate-700">
-                      <span className="font-semibold">Radius:</span> {selectedHotspot.radiusMeters}m
-                    </p>
-                  </div>
-                  <p className="mt-3 text-[10px] text-slate-500 italic">
-                    Calculated based on recent activity density and crime severity.
+                <Popup title={words(selectedHotspot.crimeCategory) || "Mixed crimes"}>
+                  <p className="font-bold">Risk score {selectedHotspot.riskScore.toFixed(0)} out of 100</p>
+                  <p>
+                    {selectedHotspot.incidentCount} reports within {selectedHotspot.radiusMeters} m
                   </p>
-                </div>
+                  <p className="text-muted">Based on how many reports there are and how serious they are.</p>
+                </Popup>
               </InfoWindow>
             )}
           </GoogleMap>
         </div>
       )}
-      <p className="text-xs text-slate-500">
+      <p className="text-sm text-muted">
         {viewMode === "archive"
           ? "Past incidents from published sources. Each marker is the middle of a state or local government area, not the place it happened. Area positions: GRID3."
-          : "Map data © Google. Incident positions use coordinates from submitted reports."}
+          : viewMode === "hotspots" ? "Darker circles have a higher risk score." : "Positions come from the reports people sent."}
       </p>
     </div>
   );

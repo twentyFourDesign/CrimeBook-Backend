@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Btn, control, ErrorNote, Facts, Label } from "../../_components/ui";
+import { when, words } from "../../_lib/format";
 import { useAdminSession } from "../../_lib/admin-session";
 
 type PoliceApplicationItem = {
@@ -89,104 +91,79 @@ export default function AdminPoliceVerificationsPage() {
   };
 
   return (
-    <div className="space-y-4">
-
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="text-sm font-medium text-slate-700">
-          Status
-          <select
-            className="ml-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as (typeof STATUSES)[number])}
-          >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-          disabled={loading}
-          onClick={load}
+    <div className="space-y-5">
+      <Label text="Show" className="sm:max-w-xs">
+        <select
+          className={control}
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as (typeof STATUSES)[number])}
         >
-          Refresh
-        </button>
-        {loading ? <span className="text-sm text-slate-500">Loading…</span> : null}
-      </div>
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {s === "PENDING" ? "Waiting" : words(s)}
+            </option>
+          ))}
+        </select>
+      </Label>
 
-      {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
 
-      {items.length === 0 && !loading ? (
-        <p className="text-sm text-slate-600">No items in this queue.</p>
+      {items.length === 0 ? (
+        <p className="border-t border-rule pt-5 text-base text-muted">{loading ? "Loading…" : "Nobody here."}</p>
       ) : (
-        <ul className="space-y-4">
+        <ul>
           {items.map((p) => (
-            <li key={p.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="font-medium text-slate-900">{p.user.name}</p>
-                  <p className="text-sm text-slate-600">{p.user.email}</p>
-                  <p className="mt-2 text-sm text-slate-800">
-                    Badge <span className="font-mono font-semibold">{p.badgeNumber}</span> · {p.rank}
-                  </p>
-                  <p className="text-sm text-slate-700">
-                    {p.department} — {p.precinct}
-                    {p.unitCode ? ` · Unit ${p.unitCode}` : ""}
-                  </p>
-                  <p className="mt-2 text-xs text-slate-500">
-                    Submitted {new Date(p.submittedAt).toLocaleString()}
-                  </p>
-                  {p.reviewNotes ? (
-                    <pre className="mt-2 max-h-40 overflow-auto rounded bg-slate-50 p-2 text-xs text-slate-700">
-                      {p.reviewNotes}
-                    </pre>
-                  ) : null}
-                </div>
-                {statusFilter === "PENDING" ? (
-                  <div className="flex flex-col gap-2 sm:min-w-[200px]">
-                    <textarea
-                      className="rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-900"
-                      placeholder="Optional note"
-                      rows={2}
-                      value={policeNoteById[p.id] ?? ""}
-                      onChange={(e) => setPoliceNoteById((m) => ({ ...m, [p.id]: e.target.value }))}
-                    />
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        className="flex-1 rounded-lg bg-emerald-600 px-2 py-1.5 text-xs font-medium text-white disabled:opacity-50"
-                        disabled={loading}
-                        onClick={() => patchPoliceApplication(p.id, "approve")}
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        className="flex-1 rounded-lg bg-red-600 px-2 py-1.5 text-xs font-medium text-white disabled:opacity-50"
-                        disabled={loading}
-                        onClick={() => patchPoliceApplication(p.id, "reject")}
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
+            <li key={p.id} className="grid gap-x-10 gap-y-4 border-t border-rule py-6 lg:grid-cols-2">
+              <div>
+                <h2 className="font-heading text-2xl">{p.user.name}</h2>
+                <p className="mb-3 break-all text-base text-muted">{p.user.email}</p>
+                <Facts
+                  items={[
+                    ["Badge", p.badgeNumber],
+                    ["Rank", p.rank],
+                    ["Department", p.department],
+                    ["Station", p.precinct],
+                    ["Unit", p.unitCode],
+                    ["Sent", when(p.submittedAt)],
+                    ["Review note", p.reviewNotes ? <span className="whitespace-pre-wrap">{p.reviewNotes}</span> : null],
+                  ]}
+                />
               </div>
-              {p.idDocumentUrl ? (
+              <div className="flex flex-col gap-1">
+                {p.idDocumentUrl ? (
                 <a
                   href={p.idDocumentUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-2 inline-block truncate text-xs text-brand hover:underline"
+                  className="flex min-h-14 items-center justify-between bg-pale px-4 text-base font-bold hover:bg-sky"
                 >
-                  Open document
+                  Open the document
+                  <span aria-hidden="true">→</span>
                 </a>
-              ) : null}
+                ) : (
+                  <p className="text-base text-muted">No document was sent.</p>
+                )}
+                {statusFilter === "PENDING" ? (
+                  <>
+                    <Label text="Note (optional)" className="mt-3">
+                      <textarea
+                        className={control}
+                        rows={2}
+                        value={policeNoteById[p.id] ?? ""}
+                        onChange={(e) => setPoliceNoteById((m) => ({ ...m, [p.id]: e.target.value }))}
+                      />
+                    </Label>
+                    <div className="grid grid-cols-2 gap-1">
+                      <Btn disabled={loading} onClick={() => patchPoliceApplication(p.id, "approve")}>
+                        Approve
+                      </Btn>
+                      <Btn tone="danger" disabled={loading} onClick={() => patchPoliceApplication(p.id, "reject")}>
+                        Reject
+                      </Btn>
+                    </div>
+                  </>
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>

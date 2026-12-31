@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { control, DataTable, ErrorNote, Label, Pager, PageTitle, textLink } from "../_components/ui";
+import { day, words } from "../_lib/format";
 import { useAdminSession } from "../_lib/admin-session";
 
 type CaseRow = {
@@ -88,17 +90,12 @@ export default function AdminCasesPage() {
   }, [load]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Cases</h1>
-        <p className="mt-1 text-sm text-slate-600">Case files linked to incident reports.</p>
-      </div>
+    <div className="space-y-7">
+      <PageTitle title="Cases" note="Cases that officers have opened from reports." />
 
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="text-sm font-medium text-slate-700">
-          Case status
+      <Label text="Stage" className="sm:max-w-xs">
           <select
-            className="ml-2 block rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900"
+            className={control}
             value={status}
             onChange={(e) => {
               setPage(1);
@@ -108,101 +105,35 @@ export default function AdminCasesPage() {
             <option value="">All</option>
             {CASE_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s.replace(/_/g, " ")}
+                {words(s)}
               </option>
             ))}
           </select>
-        </label>
-        <button
-          type="button"
-          className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white"
-          onClick={() => {
-            setPage(1);
-            void load(1);
-          }}
-        >
-          Apply
-        </button>
-      </div>
+      </Label>
 
-      {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</div>
-      ) : null}
+      <ErrorNote>{error}</ErrorNote>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-          <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
-            <tr>
-              <th className="px-4 py-3">Case #</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Report</th>
-              <th className="px-4 py-3">Lead</th>
-              <th className="px-4 py-3">Assignments</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loading ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                  Loading…
-                </td>
-              </tr>
-            ) : rows.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                  No cases.
-                </td>
-              </tr>
-            ) : (
-              rows.map((c) => (
-                <tr key={c.id} className="hover:bg-slate-50/80">
-                  <td className="px-4 py-3">
-                    <Link
-                      href={`/admin/cases/${c.id}`}
-                      className="font-mono text-sm font-semibold text-brand hover:text-brand-dark hover:underline"
-                    >
-                      {c.caseNumber}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">{c.status.replace(/_/g, " ")}</td>
-                  <td className="max-w-xs px-4 py-3">
-                    <p className="text-sm text-slate-900">{c.report.title?.trim() || c.report.crimeCategory}</p>
-                    <p className="text-xs text-slate-500 line-clamp-2">{c.report.descriptionPreview}…</p>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-600">
-                    {c.leadOfficer ? c.leadOfficer.name : "—"}
-                  </td>
-                  <td className="px-4 py-3 text-slate-700">{c.assignmentCount}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <DataTable head={["Case", "Stage", "Report", "Lead officer", "Officers"]} loading={loading} count={rows.length} empty="No cases match.">
+        {rows.map((c) => (
+          <tr key={c.id}>
+            <td className="whitespace-nowrap">
+              <Link href={`/admin/cases/${c.id}`} className={textLink}>
+                {c.caseNumber}
+              </Link>
+              <p className="text-sm text-muted">{day(c.createdAt)}</p>
+            </td>
+            <td>{words(c.status)}</td>
+            <td className="min-w-64 max-w-md">
+              <p className="font-bold">{c.report.title?.trim() || words(c.report.crimeCategory)}</p>
+              <p className="line-clamp-2 text-muted">{c.report.descriptionPreview}</p>
+            </td>
+            <td>{c.leadOfficer ? c.leadOfficer.name : "Nobody yet"}</td>
+            <td>{c.assignmentCount}</td>
+          </tr>
+        ))}
+      </DataTable>
 
-      <div className="flex items-center justify-between text-sm text-slate-600">
-        <span>
-          Page {page} of {totalPages} ({total} total)
-        </span>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
-            disabled={page >= totalPages || loading}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <Pager page={page} totalPages={totalPages} total={total} loading={loading} onPage={setPage} />
     </div>
   );
 }
