@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AdminIcon } from "../../_components/AdminIcon";
 
 export const CATEGORY_COLORS: Record<string, string> = {
   ROBBERY: "#ef4444",
@@ -128,9 +129,7 @@ export function FilterBar({
             }`}
             onClick={() => { setCatOpen((v) => !v); setStatusOpen(false); }}
           >
-            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-            </svg>
+            <AdminIcon name="category" className="h-3.5 w-3.5" />
             Categories
             {filters.categories.length > 0 && (
               <span className="ml-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">
@@ -189,9 +188,7 @@ export function FilterBar({
             }`}
             onClick={() => { setStatusOpen((v) => !v); setCatOpen(false); }}
           >
-            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+            <AdminIcon name="status" className="h-3.5 w-3.5" />
             Status
             {filters.statuses.length > 0 && (
               <span className="ml-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-violet-600 text-[10px] font-bold text-white">
@@ -245,9 +242,7 @@ export function FilterBar({
             className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold text-red-500 transition-colors hover:bg-red-50"
             onClick={clearAll}
           >
-            <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <AdminIcon name="close" className="h-3 w-3" strokeWidth={3} />
             Clear ({activeCount})
           </button>
         )}

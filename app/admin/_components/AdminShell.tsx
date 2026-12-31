@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { AdminSidebar } from "./AdminSidebar";
 import { useAdminSession, type AdminAppUser } from "../_lib/admin-session";
+import { AdminIcon } from "./AdminIcon";
 
 type ApiOk<T> = { success: true; message: string; data: T };
 type ApiErr = { success: false; message: string };
@@ -131,9 +132,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden"
               onClick={() => setIsSidebarOpen(true)}
             >
-              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
+              <AdminIcon name="menu" className="h-6 w-6" />
             </button>
             <div className="hidden sm:block">
               <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Environment</p>

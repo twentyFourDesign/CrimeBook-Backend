@@ -7,6 +7,7 @@ import { HorizontalBarChart } from "./_components/BarChart";
 import { DonutChart } from "./_components/DonutChart";
 import { HeatGrid } from "./_components/HeatGrid";
 import { FilterBar, CATEGORY_COLORS, STATUS_COLORS, type Filters } from "./_components/FilterBar";
+import { AdminIcon } from "../_components/AdminIcon";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -323,9 +324,7 @@ export default function AnalyticsPage() {
         <div>
           <div className="flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 shadow-md">
-              <svg className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-              </svg>
+              <AdminIcon name="chart" className="h-5 w-5 text-white" />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
               Analytics
@@ -340,9 +339,7 @@ export default function AnalyticsPage() {
           disabled={computing}
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:from-indigo-700 hover:to-purple-700 disabled:opacity-60 sm:w-auto"
         >
-          <svg className={`h-4 w-4 ${computing ? "animate-spin" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
+          <AdminIcon name="refresh" className={`h-4 w-4 ${computing ? "animate-spin" : ""}`} />
           {computing ? "Computing…" : "Refresh Intelligence"}
         </button>
       </div>
