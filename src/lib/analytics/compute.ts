@@ -39,15 +39,25 @@ export async function runAnalyticsComputation(): Promise<{
   >();
 
   const CATEGORY_WEIGHTS: Record<CrimeCategory, number> = {
+    [CrimeCategory.HOMICIDE]: 30,
     [CrimeCategory.KIDNAPPING]: 25,
     [CrimeCategory.ASSAULT]: 20,
     [CrimeCategory.ROBBERY]: 20,
     [CrimeCategory.DOMESTIC_VIOLENCE]: 18,
+    [CrimeCategory.ARSON]: 18,
+    [CrimeCategory.WEAPON_VIOLATION]: 15,
     [CrimeCategory.DRUG_ACTIVITY]: 12,
+    [CrimeCategory.BURGLARY]: 12,
+    [CrimeCategory.STALKING]: 12,
     [CrimeCategory.FRAUD]: 10,
+    [CrimeCategory.VEHICLE_CRIME]: 10,
+    [CrimeCategory.HARASSMENT]: 10,
     [CrimeCategory.MISSING_PERSON]: 8,
+    [CrimeCategory.THEFT]: 8,
+    [CrimeCategory.CYBERCRIME]: 8,
     [CrimeCategory.SUSPICIOUS_ACTIVITY]: 5,
     [CrimeCategory.VANDALISM]: 5,
+    [CrimeCategory.DISTURBANCE]: 4,
     [CrimeCategory.TRAFFIC_CRIME]: 3,
     [CrimeCategory.OTHER]: 2,
   };

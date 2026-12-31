@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { CrimeCategory, MediaType, ReportStatus, ReportVisibility } from "@prisma/client";
+import { MediaType, ReportStatus, ReportVisibility } from "@prisma/client";
 import { z } from "zod";
 import { requireUser } from "@/src/lib/auth/guard";
 import { approximate, NO_LOCATION_PRECISION } from "@/src/lib/geo/privacy";
@@ -7,15 +7,7 @@ import { isOwnMediaUrl } from "@/src/lib/storage/crime-media";
 import { fail, ok } from "@/src/lib/http/response";
 import { awardPoints } from "@/src/lib/gamification/award";
 import { prisma } from "@/src/lib/prisma";
-
-const slugToCategory: Record<string, CrimeCategory> = {
-  theft: CrimeCategory.ROBBERY,
-  assault: CrimeCategory.ASSAULT,
-  vehicle: CrimeCategory.TRAFFIC_CRIME,
-  arson: CrimeCategory.OTHER,
-  vandalism: CrimeCategory.VANDALISM,
-  disturbance: CrimeCategory.SUSPICIOUS_ACTIVITY,
-};
+import { CRIME_SLUGS, CRIME_TYPES } from "@/src/lib/reports/crime-types";
 
 const reportMediaItemSchema = z.object({
   fileUrl: z.string().url().refine(isOwnMediaUrl, "Upload files via /api/media/upload"),
@@ -26,7 +18,9 @@ const reportMediaItemSchema = z.object({
 });
 
 const bodySchema = z.object({
-  crimeSlug: z.enum(["theft", "assault", "vehicle", "arson", "vandalism", "disturbance"]),
+  crimeSlug: z.enum(CRIME_SLUGS),
+  /** What the reporter typed after choosing "Other". */
+  otherCrimeType: z.string().trim().max(500).optional(),
   description: z.string().min(1).max(20000),
   title: z.string().max(500).optional(),
   locationText: z.string().max(2000).optional(),
@@ -76,10 +70,8 @@ export async function POST(request: NextRequest) {
   }
 
   const data = parsed.data;
-  const crimeCategory = slugToCategory[data.crimeSlug];
-  if (!crimeCategory) {
-    return fail("Invalid crime type", 400);
-  }
+  const crimeCategory = CRIME_TYPES[data.crimeSlug];
+  const otherCrimeType = (data.crimeSlug === "other" && data.otherCrimeType) || null;
 
   const hasCoords = data.latitude != null && data.longitude != null;
   let lat = hasCoords ? (data.latitude as number) : DEFAULT_LAT;
@@ -127,6 +119,7 @@ export async function POST(request: NextRequest) {
       data: {
         ...(reporterId ? { reporter: { connect: { id: reporterId } } } : {}),
         crimeCategory,
+        otherCrimeType,
         title: data.title ?? null,
         description: data.description,
         status: ReportStatus.SUBMITTED,

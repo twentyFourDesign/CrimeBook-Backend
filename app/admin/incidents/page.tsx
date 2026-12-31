@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useAdminSession } from "../_lib/admin-session";
+import { CRIME_CATEGORIES } from "@/src/lib/reports/crime-types";
 
 type IncidentRow = {
   id: string;
   crimeCategory: string;
+  otherCrimeType: string | null;
   title: string | null;
   status: string;
   visibility: string;
@@ -34,20 +36,6 @@ const STATUSES = [
   "RESOLVED",
   "REJECTED",
   "ARCHIVED",
-] as const;
-
-const CATEGORIES = [
-  "ROBBERY",
-  "ASSAULT",
-  "KIDNAPPING",
-  "DOMESTIC_VIOLENCE",
-  "FRAUD",
-  "MISSING_PERSON",
-  "SUSPICIOUS_ACTIVITY",
-  "VANDALISM",
-  "DRUG_ACTIVITY",
-  "TRAFFIC_CRIME",
-  "OTHER",
 ] as const;
 
 export default function AdminIncidentsPage() {
@@ -136,7 +124,7 @@ export default function AdminIncidentsPage() {
             }}
           >
             <option value="">All</option>
-            {CATEGORIES.map((c) => (
+            {CRIME_CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {c.replace(/_/g, " ")}
               </option>
@@ -187,7 +175,7 @@ export default function AdminIncidentsPage() {
               rows.map((r) => (
                 <tr key={r.id} className="hover:bg-slate-50/80">
                   <td className="px-4 py-3">
-                    <p className="font-medium text-slate-900">{r.title?.trim() || r.crimeCategory.replace(/_/g, " ")}</p>
+                    <p className="font-medium text-slate-900">{r.title?.trim() || (r.otherCrimeType ? `Other: ${r.otherCrimeType}` : r.crimeCategory.replace(/_/g, " "))}</p>
                     <p className="text-xs text-slate-500">{new Date(r.createdAt).toLocaleString()}</p>
                   </td>
                   <td className="px-4 py-3 text-slate-700">{r.status.replace(/_/g, " ")}</td>

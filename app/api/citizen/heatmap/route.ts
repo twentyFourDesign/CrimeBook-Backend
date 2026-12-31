@@ -79,6 +79,7 @@ export async function GET(request: NextRequest) {
       // This is a simple mock mapping for severity.
       let weight = 1;
       if (
+        r.crimeCategory === "HOMICIDE" ||
         r.crimeCategory === "ROBBERY" ||
         r.crimeCategory === "ASSAULT" ||
         r.crimeCategory === "KIDNAPPING"
@@ -86,7 +87,11 @@ export async function GET(request: NextRequest) {
         weight = 3;
       } else if (
         r.crimeCategory === "DOMESTIC_VIOLENCE" ||
-        r.crimeCategory === "DRUG_ACTIVITY"
+        r.crimeCategory === "DRUG_ACTIVITY" ||
+        r.crimeCategory === "ARSON" ||
+        r.crimeCategory === "BURGLARY" ||
+        r.crimeCategory === "STALKING" ||
+        r.crimeCategory === "WEAPON_VIOLATION"
       ) {
         weight = 2;
       }

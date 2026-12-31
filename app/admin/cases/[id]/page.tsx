@@ -23,6 +23,7 @@ type CaseDetail = {
   report: {
     id: string;
     crimeCategory: string;
+    otherCrimeType: string | null;
     title: string | null;
     description: string;
     status: string;
@@ -222,7 +223,7 @@ export default function AdminCaseDetailPage() {
       <Section title="Incident report (citizen)">
         <div className="space-y-3 text-sm">
           <p>
-            <span className="text-slate-500">Category:</span> {fmt(rep.crimeCategory)}
+            <span className="text-slate-500">Category:</span> {fmt(rep.crimeCategory)}{rep.otherCrimeType ? `: ${rep.otherCrimeType}` : ""}
           </p>
           {rep.title ? (
             <p className="font-medium text-slate-900">{rep.title}</p>
