@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { GoogleMap, useJsApiLoader, Marker, Circle, InfoWindow, HeatmapLayer } from "@react-google-maps/api";
+import { GoogleMap, useJsApiLoader, Marker, Circle, InfoWindow } from "@react-google-maps/api";
 import { Choice, ErrorNote, textLink } from "../_components/ui";
 import { reportStatus, when, words } from "../_lib/format";
 import { useAdminSession } from "../_lib/admin-session";
@@ -46,7 +46,6 @@ type ApiErr = { success: false; message: string };
 const mapContainerStyle = { width: "100%", height: "max(420px, calc(100vh - 260px))" };
 
 const NIGERIA = { lat: 9.08, lng: 8.68 };
-const LIBRARIES: ("visualization" | "places" | "drawing" | "geometry")[] = ["visualization"];
 
 const VIEWS = [
   { value: "incidents", label: "Incidents" },
@@ -69,7 +68,8 @@ const MAP_STYLE: google.maps.MapTypeStyle[] = [
   { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#FFFFFF" }] },
   { featureType: "water", elementType: "geometry", stylers: [{ color: "#A5D3E6" }] },
 ];
-const HEAT = ["rgba(10,141,187,0)", "rgba(10,141,187,0.55)", "rgba(9,84,151,0.8)", "rgba(5,52,108,0.95)"];
+/** Google removed its heatmap layer in May 2026, so heat is soft overlapping dots: more reports, darker patch. */
+const HEAT_DOT = { scale: 26, fillColor: "#05346C", fillOpacity: 0.22, strokeWeight: 0 };
 
 /** Higher risk is darker. */
 function riskColour(score: number) {
@@ -113,7 +113,6 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
   const { isLoaded, loadError } = useJsApiLoader({
     id: "admin-incidents-map",
     googleMapsApiKey: apiKey,
-    libraries: LIBRARIES,
   });
 
   const load = useCallback(async () => {
@@ -253,12 +252,14 @@ function IncidentMapInner({ apiKey }: { apiKey: string }) {
                   />
                 ))
               : viewMode === "heatmap"
-              ? (
-                  <HeatmapLayer
-                    data={points.map(p => new google.maps.LatLng(p.latitude, p.longitude))}
-                    options={{ radius: 30, opacity: 0.8, gradient: HEAT }}
+              ? points.map((p) => (
+                  <Marker
+                    key={p.id}
+                    position={{ lat: p.latitude, lng: p.longitude }}
+                    icon={{ path: google.maps.SymbolPath.CIRCLE, ...HEAT_DOT }}
+                    clickable={false}
                   />
-                )
+                ))
               : archive.map((a) => (
                   <Marker
                     key={a.key}
