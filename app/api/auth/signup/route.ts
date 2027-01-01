@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     return fail("Invalid request body", 400, parsed.error.flatten());
   }
 
-  const { email, name, password, role } = parsed.data;
+  const { email, name, password } = parsed.data;
   const normalizedEmail = email.toLowerCase();
   if (await isRateLimited(`signup:${normalizedEmail}:${ip}`, 5, 10 * 60 * 1000)) {
     return fail("Too many signup attempts. Please try later.", 429);
@@ -40,7 +40,6 @@ export async function POST(request: NextRequest) {
         data: {
           name,
           passwordHash,
-          role: role ?? existing.role,
           status: UserStatus.PENDING_VERIFICATION,
         },
       })
@@ -50,7 +49,7 @@ export async function POST(request: NextRequest) {
           name,
           username: buildUsername(normalizedEmail),
           passwordHash,
-          role: role ?? UserRole.CITIZEN,
+          role: UserRole.CITIZEN,
           status: UserStatus.PENDING_VERIFICATION,
         },
       });

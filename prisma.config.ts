@@ -11,6 +11,7 @@ export default defineConfig({
   },
   engine: "classic",
   datasource: {
-    url: env("DATABASE_URL"),
+    // Migrations need the session connection; the running site uses DATABASE_URL from schema.prisma.
+    url: env("DIRECT_URL"),
   },
 });
