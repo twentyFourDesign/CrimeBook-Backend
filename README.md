@@ -104,6 +104,17 @@ User triggers SOS (can be silent/discreet).
 Live location logs start streaming to the backend (SosLocationLog).
 Registered emergency contacts are notified.
 Nearby police officers see the active SOS on their map and can respond.
+## Setting up from an empty database
+
+`npx prisma migrate deploy` builds everything, starting from `20260402000000_baseline`. Then run
+`npx tsx prisma/seed-badges.ts`, create a **private** Storage bucket called `crime-media`, and load the
+archive (below). On a database that already has CrimeBook's tables, first mark the baseline and any
+migration applied by hand with `npx prisma migrate resolve --applied <name>`.
+
+Every variable is listed in `.env.example`. Add them to Vercel before the first deploy: the build
+fails without them. Signup always creates a citizen, so the first administrator is made in the database
+by setting `role` to `SYSTEM_ADMIN` on a verified account.
+
 ## Deployment checklist (security and SOS)
 
 1. Apply the schema change in `prisma/migrations/20261212120000_security_and_sos/migration.sql`
@@ -111,7 +122,8 @@ Nearby police officers see the active SOS on their map and can respond.
 2. In Supabase Storage, make the `crime-media` bucket **private**. The API now returns
    short-lived signed URLs for every stored file, including older rows that hold public URLs.
 3. Environment variables:
-   - `CRON_SECRET` (Vercel sets it for cron jobs) – hourly analytics recompute, see `vercel.json`
+   - `CRON_SECRET` – a random value you add yourself; Vercel then sends it with the daily analytics
+     recompute in `vercel.json`. Hourly needs Vercel Pro: on Hobby an hourly schedule fails the deploy.
    - `EXPO_ACCESS_TOKEN` (optional) – only if Expo "enhanced push security" is enabled
    - `SOS_OFFICER_RADIUS_KM` (optional, default 25) – how far from an SOS officers are alerted
 
